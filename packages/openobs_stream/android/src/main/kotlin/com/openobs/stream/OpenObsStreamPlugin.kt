@@ -5,6 +5,8 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
@@ -15,9 +17,14 @@ import androidx.annotation.RequiresApi
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.pedro.common.ConnectChecker
+import com.pedro.encoder.input.gl.render.filters.`object`.ImageFilterRender
+import com.pedro.encoder.input.sources.video.Camera1Source
+import com.pedro.encoder.input.sources.video.Camera2Source
+import com.pedro.encoder.input.sources.audio.MicrophoneSource
 import com.pedro.encoder.input.sources.video.NoVideoSource
 import com.pedro.encoder.input.sources.video.ScreenSource
 import com.pedro.encoder.input.video.CameraHelper
+import com.pedro.encoder.utils.gl.TranslateTo
 import com.pedro.library.base.recording.RecordController
 import com.pedro.library.generic.GenericStream
 import io.flutter.embedding.engine.plugins.FlutterPlugin
@@ -36,6 +43,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private companion object {
         const val REQUEST_CODE = 4101
         const val SCREEN_REQUEST_CODE = 4102
+        const val OVERLAY_REQUEST_CODE = 4103
     }
 
     private lateinit var channel: MethodChannel
@@ -48,9 +56,14 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private var pendingStart: Pair<String, MethodChannel.Result>? = null
     private var mediaProjection: MediaProjection? = null
     private var pendingScreen: Pair<String, MethodChannel.Result>? = null
-    private var screenMode = false
+    private var isStreaming = false
+    private var screenActive = false
     private var recordRequested = false
     private var micFilters = true
+    private var overlayBitmap: Bitmap? = null
+    private var overlayFilter: ImageFilterRender? = null
+    private var pendingOverlay: MethodChannel.Result? = null
+    private var cameraSource: Camera2Source? = null
 
     private val recordListener = object : RecordController.Listener {
         override fun onStatusChange(status: RecordController.Status) = notify("record: $status")
@@ -100,6 +113,30 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         object : PluginRegistry.ActivityResultListener {
             @RequiresApi(Build.VERSION_CODES.LOLLIPOP)
             override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+                if (requestCode == OVERLAY_REQUEST_CODE) {
+                    val pending = pendingOverlay
+                    pendingOverlay = null
+                    val uri = data?.data
+                    val act = activity
+                    if (resultCode != Activity.RESULT_OK || uri == null || act == null) {
+                        pending?.success(false)
+                        return true
+                    }
+                    try {
+                        val bmp = act.contentResolver.openInputStream(uri)
+                            ?.use { BitmapFactory.decodeStream(it) }
+                        if (bmp == null) {
+                            pending?.success(false)
+                        } else {
+                            overlayBitmap = downscale(bmp)
+                            applyOverlay()
+                            pending?.success(true)
+                        }
+                    } catch (e: Exception) {
+                        pending?.error("OVERLAY_FAILED", e.message, null)
+                    }
+                    return true
+                }
                 if (requestCode != SCREEN_REQUEST_CODE) return false
                 val pending = pendingScreen
                 val act = activity
@@ -194,13 +231,17 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 micFilters = call.argument<Boolean>("filters") ?: true
                 startScreen(call.argument<String>("url").orEmpty(), result)
             }
+            "flipCamera" -> flipCamera(result)
+            "pickOverlay" -> pickOverlay(result)
             "stop" -> {
                 try {
                     stream?.let {
                         if (it.isRecording) it.stopRecord()
                         if (it.isStreaming) it.stopStream()
                     }
-                    if (screenMode) stopScreenProjection()
+                    if (isStreaming && screenActive) stopScreenProjection()
+                    isStreaming = false
+                    screenActive = false
                     result.success(true)
                 } catch (e: Exception) {
                     result.error("STOP_FAILED", e.message, null)
@@ -247,19 +288,28 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             result.error("NO_CONTEXT", "Plugin not attached", null)
             return
         }
-        if (screenMode) {
+        if (isStreaming) {
             // The stream still holds the screen source; rebuild it for the camera.
-            stopScreenProjection()
+            if (screenActive) stopScreenProjection()
             try {
                 stream?.release()
             } catch (_: Exception) {
             }
             stream = null
             prepared = false
-            screenMode = false
+            isStreaming = false
+            screenActive = false
         }
         try {
-            val s = stream ?: GenericStream(ctx, checker).also { stream = it }
+            if (stream != null) {
+                try {
+                    stream?.release()
+                } catch (_: Exception) {
+                }
+                stream = null
+            }
+            val cam = Camera2Source(ctx).also { cameraSource = it }
+            val s = GenericStream(ctx, checker, cam, MicrophoneSource()).also { stream = it }
             if (!s.isStreaming) {
                 if (s.isOnPreview) s.stopPreview()
                 val rotation = CameraHelper.getCameraOrientation(ctx)
@@ -277,7 +327,10 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                         // Surface not ready yet; surfaceCreated will attach it.
                     }
                 }
+                applyOverlay()
                 s.startStream(url)
+                isStreaming = true
+                screenActive = false
                 if (recordRequested) startRecording(s, ctx)
             }
             result.success(true)
@@ -360,7 +413,9 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             // MediaProjection only emits frames when the screen changes.
             s.getGlInterface().setForceRender(true, 15)
             prepared = true
-            screenMode = true
+            isStreaming = true
+            screenActive = true
+            applyOverlay()
             s.startStream(url)
             if (recordRequested) startRecording(s, ctx)
             result.success(true)
@@ -389,6 +444,70 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         }
         mediaProjection = null
         appContext?.stopService(Intent(appContext, ScreenCaptureService::class.java))
+    }
+
+    private fun flipCamera(result: MethodChannel.Result) {
+        if (!isStreaming || screenActive) {
+            result.success(false)
+            return
+        }
+        try {
+            val cam = cameraSource
+            if (cam == null) {
+                result.error("NO_CAMERA", "Camera source not ready", null)
+                return
+            }
+            cam.switchCamera()
+            result.success(true)
+        } catch (e: Exception) {
+            result.error("FLIP_FAILED", e.message, null)
+        }
+    }
+
+    private fun pickOverlay(result: MethodChannel.Result) {
+        val act = activity
+        if (act == null) {
+            result.error("NO_ACTIVITY", "Activity not available", null)
+            return
+        }
+        if (pendingOverlay != null) {
+            result.error("BUSY", "Overlay picker already open", null)
+            return
+        }
+        pendingOverlay = result
+        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+            type = "image/*"
+            addCategory(Intent.CATEGORY_OPENABLE)
+        }
+        act.startActivityForResult(Intent.createChooser(intent, "Pilih logo overlay"), OVERLAY_REQUEST_CODE)
+    }
+
+    private fun applyOverlay() {
+        val s = stream ?: return
+        val bmp = overlayBitmap ?: return
+        try {
+            val filter = ImageFilterRender()
+            filter.setImage(bmp)
+            filter.setScale(18f, 18f)
+            filter.setPosition(TranslateTo.TOP_RIGHT)
+            s.getGlInterface().setFilter(filter)
+            overlayFilter = filter
+        } catch (e: Exception) {
+            notify("overlay error: ${e.message}")
+        }
+    }
+
+    private fun downscale(src: Bitmap, max: Int = 512): Bitmap {
+        val w = src.width
+        val h = src.height
+        val m = maxOf(w, h)
+        if (m <= max) return src
+        val scale = max.toFloat() / m.toFloat()
+        val nw = (w * scale).toInt().coerceAtLeast(1)
+        val nh = (h * scale).toInt().coerceAtLeast(1)
+        val out = Bitmap.createScaledBitmap(src, nw, nh, true)
+        if (out != src) src.recycle()
+        return out
     }
 
     private inner class PreviewFactory : PlatformViewFactory(StandardMessageCodec.INSTANCE) {

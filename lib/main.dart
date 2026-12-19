@@ -153,10 +153,37 @@ class _StudioScreenState extends State<StudioScreen> {
           Padding(
             padding: const EdgeInsets.all(12),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                FilledButton(onPressed: _start, child: const Text('Start')),
+                Expanded(
+                  child: FilledButton(onPressed: _start, child: const Text('Start')),
+                ),
+                const SizedBox(width: 8),
                 OutlinedButton(onPressed: _stop, child: const Text('Stop')),
+                const SizedBox(width: 8),
+                IconButton(
+                  onPressed: () async {
+                    final ok = await OpenObsStream.flipCamera();
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(ok ? 'Kamera dibalik' : 'Gagal / Hanya aktif saat kamera live')),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.cameraswitch),
+                  tooltip: 'Ganti Kamera',
+                ),
+                IconButton(
+                  onPressed: () async {
+                    final ok = await OpenObsStream.pickOverlay();
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(ok ? 'Overlay logo dipilih' : 'Batal / Gagal')),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.image),
+                  tooltip: 'Logo Overlay',
+                ),
               ],
             ),
           ),

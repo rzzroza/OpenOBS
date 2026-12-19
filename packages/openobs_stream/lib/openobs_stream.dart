@@ -43,6 +43,19 @@ class OpenObsStream {
     return ok ?? false;
   }
 
+  /// Switches between front and back camera while streaming.
+  /// Returns false when no camera stream is running (e.g. screen mode).
+  static Future<bool> flipCamera() async {
+    final ok = await _channel.invokeMethod<bool>('flipCamera');
+    return ok ?? false;
+  }
+
+  /// Opens the image picker and uses the chosen image as a logo overlay.
+  static Future<bool> pickOverlay() async {
+    final ok = await _channel.invokeMethod<bool>('pickOverlay');
+    return ok ?? false;
+  }
+
   static Future<bool> stop() async {
     final ok = await _channel.invokeMethod<bool>('stop');
     return ok ?? false;
