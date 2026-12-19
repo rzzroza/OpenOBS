@@ -14,7 +14,7 @@ void main() {
     expect(find.text('Stop'), findsOneWidget);
 
     // ListView builds lazily; scroll each target into view before asserting.
-    await tester.scrollUntilVisible(find.byType(TextField), 300);
+    await tester.scrollUntilVisible(find.byType(TextField).first, 300);
     await tester.scrollUntilVisible(find.text('Rekam Layar (Screen Capture)'), 300);
     expect(find.text('Simpan Rekaman ke File MP4'), findsOneWidget);
   });
