@@ -27,6 +27,26 @@ pub fn pick_h264_encoder(available: &[&str]) -> Option<&'static str> {
     None
 }
 
+pub struct Channel {
+    pub name: &'static str,
+    pub volume: f32,
+}
+
+pub fn audio_mixer(channels: &[Channel], rtmp_url: &str, mp4_path: &str) -> String {
+    let mut inputs = String::from("audiomixer name=amix ");
+    for ch in channels {
+        inputs.push_str(&format!(
+            "appsrc name={} ! audioconvert ! audioresample ! volume volume={} ! amix. ",
+            ch.name, ch.volume
+        ));
+    }
+    format!(
+        "{inputs}amix. ! avenc_aac ! aacparse ! tee name=t \
+         t. ! queue ! rtmp2sink location={rtmp_url} \
+         t. ! queue ! mp4mux ! filesink location={mp4_path}"
+    )
+}
+
 pub fn live_rtmp(canvas: Canvas, rtmp_url: &str) -> String {
     let (w, h) = canvas.dimensions();
     format!(
