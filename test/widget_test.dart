@@ -10,11 +10,10 @@ void main() {
     await tester.pump();
 
     expect(find.text('Open OBS'), findsOneWidget);
-    expect(find.byType(TextField), findsNWidgets(2));
-    expect(find.text('Rekam layar (bukan kamera)'), findsOneWidget);
-    expect(find.text('Rekam juga ke MP4'), findsOneWidget);
-    expect(find.text('Filter mic'), findsOneWidget);
-    expect(find.text('Rekam'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('Mulai Rekam'), findsOneWidget);
     expect(find.text('Stop'), findsOneWidget);
+    expect(find.text('Rekam Layar (Screen Capture)'), findsOneWidget);
+    expect(find.text('Simpan Rekaman ke File MP4'), findsOneWidget);
   });
 }

@@ -13,18 +13,20 @@ import 'guide_screen.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Color(0xFF151515),
+    statusBarColor: Color(0xFF121212),
     statusBarIconBrightness: Brightness.light,
+    systemNavigationBarColor: Color(0xFF121212),
+    systemNavigationBarIconBrightness: Brightness.light,
   ));
   runApp(const OpenObsApp());
 }
 
-/// OBS-style dark palette.
-const _bg = Color(0xFF1E1E1E);
-const _panel = Color(0xFF252525);
-const _panelHigh = Color(0xFF2E2E2E);
-const _accent = Color(0xFF63C6FF);
-const _liveRed = Color(0xFFE53935);
+/// OBS Studio dark professional palette.
+const _bg = Color(0xFF121212);
+const _cardBg = Color(0xFF1E1E1E);
+const _cardBorder = Color(0xFF2D2D2D);
+const _accent = Color(0xFF38BDF8); // Sky blue professional accent
+const _liveRed = Color(0xFFEF4444);
 
 class OpenObsApp extends StatelessWidget {
   const OpenObsApp({super.key});
@@ -41,39 +43,47 @@ class OpenObsApp extends StatelessWidget {
         scaffoldBackgroundColor: _bg,
         splashFactory: InkSparkle.splashFactory,
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF151515),
+          backgroundColor: Color(0xFF181818),
           elevation: 0,
           scrolledUnderElevation: 0,
           titleSpacing: 16,
           titleTextStyle: TextStyle(
             color: Colors.white,
-            fontSize: 17,
+            fontSize: 18,
             fontWeight: FontWeight.w700,
-            letterSpacing: 0.4,
+            letterSpacing: 0.5,
           ),
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: const Color(0xFF1A1A1A),
+          fillColor: const Color(0xFF141414),
           isDense: true,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(10),
             borderSide: BorderSide.none,
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: Color(0xFF2E2E2E), width: 1),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: _accent, width: 1.5),
           ),
         ),
         sliderTheme: const SliderThemeData(
-          trackHeight: 3,
-          thumbShape: RoundSliderThumbShape(enabledThumbRadius: 7),
-          overlayShape: RoundSliderOverlayShape(overlayRadius: 16),
+          trackHeight: 4,
+          thumbShape: RoundSliderThumbShape(enabledThumbRadius: 8),
+          overlayShape: RoundSliderOverlayShape(overlayRadius: 18),
         ),
-        dividerTheme: const DividerThemeData(color: Color(0xFF333333), thickness: 1, space: 1),
+        dividerTheme: const DividerThemeData(color: Color(0xFF2A2A2A), thickness: 1, space: 1),
         switchTheme: SwitchThemeData(
           thumbColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.selected) ? _accent : Colors.grey,
+            (s) => s.contains(WidgetState.selected) ? Colors.white : Colors.grey,
           ),
           trackColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.selected) ? _accent.withAlpha(80) : _panelHigh,
+            (s) => s.contains(WidgetState.selected) ? _accent : const Color(0xFF333333),
           ),
         ),
       ),
@@ -90,8 +100,8 @@ class StudioScreen extends StatefulWidget {
 }
 
 class _StudioScreenState extends State<StudioScreen> {
-  final _textOverlay = TextEditingController();
   final _url = TextEditingController(text: 'rtmp://');
+  final _textOverlay = TextEditingController();
   String _status = 'idle';
   bool _screen = false;
   bool _record = true;
@@ -232,7 +242,6 @@ class _StudioScreenState extends State<StudioScreen> {
     super.dispose();
   }
 
-  /// URL dianggap kosong bila belum ada host (mis. hanya "rtmp://").
   String get _target {
     final raw = _url.text.trim();
     final uri = Uri.tryParse(raw);
@@ -243,7 +252,7 @@ class _StudioScreenState extends State<StudioScreen> {
     if (_starting || _live) return;
     final url = _target;
     if (url.isEmpty && !_record) {
-      setState(() => _status = 'isi URL atau aktifkan rekam MP4');
+      setState(() => _status = 'Isi URL RTMP atau aktifkan rekam MP4');
       return;
     }
     final token = ++_startToken;
@@ -284,7 +293,7 @@ class _StudioScreenState extends State<StudioScreen> {
               hevc: _hevc,
               internalAudio: _internalAudio,
             );
-      if (ok && mounted) {
+      if (ok && mounted && token == _startToken) {
         setState(() {
           _live = true;
           _streamingSession = url.isNotEmpty;
@@ -303,9 +312,13 @@ class _StudioScreenState extends State<StudioScreen> {
         OpenObsStream.setAudioMute(_muted);
       }
     } on PlatformException catch (e) {
-      setState(() => _status = 'error: ${e.message}');
+      if (mounted && token == _startToken) {
+        setState(() => _status = 'error: ${e.message}');
+      }
     } finally {
-      if (mounted) setState(() => _starting = false);
+      if (mounted && token == _startToken) {
+        setState(() => _starting = false);
+      }
     }
   }
 
@@ -331,18 +344,30 @@ class _StudioScreenState extends State<StudioScreen> {
   }
 
   Widget get _preview => _screen
-      ? const ColoredBox(
+      ? Container(
           color: Colors.black,
-          child: Center(
-            child: Text(
-              'Mode layar: konten layar sedang dikirim',
-              style: TextStyle(color: Colors.white70),
+          child: const Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.screen_share, size: 40, color: _accent),
+                SizedBox(height: 8),
+                Text(
+                  'Mode Siaran Layar Aktif',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'Konten layar Anda sedang disiarkan/direkam',
+                  style: TextStyle(color: Colors.white54, fontSize: 12),
+                ),
+              ],
             ),
           ),
         )
       : !kIsWeb && Platform.isAndroid
           ? const AndroidView(viewType: OpenObsStream.previewViewType)
-          : const ColoredBox(color: Colors.black);
+          : Container(color: Colors.black);
 
   @override
   Widget build(BuildContext context) {
@@ -362,7 +387,7 @@ class _StudioScreenState extends State<StudioScreen> {
         actions: [
           IconButton(
             tooltip: 'Panduan RTMP',
-            icon: const Icon(Icons.help_outline),
+            icon: const Icon(Icons.help_outline_rounded),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const GuideScreen()),
             ),
@@ -374,255 +399,322 @@ class _StudioScreenState extends State<StudioScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF232323), Color(0xFF141414)],
+            colors: [Color(0xFF181818), Color(0xFF0F0F0F)],
           ),
         ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
           children: [
-          // Preview + LIVE badge, OBS style.
-          AspectRatio(
-            aspectRatio: 16 / 9,
-            child: GestureDetector(
-              onTap: _screen
-                  ? null
-                  : () => showDialog<void>(
-                        context: context,
-                        builder: (dialogContext) => Dialog.fullscreen(
-                          backgroundColor: Colors.black,
-                          child: Stack(
-                            children: [
-                              Center(child: AspectRatio(aspectRatio: 16 / 9, child: _preview)),
-                              Positioned(
-                                top: 8,
-                                right: 8,
-                                child: IconButton(
-                                  icon: const Icon(Icons.close, color: Colors.white),
-                                  onPressed: () => Navigator.of(dialogContext).pop(),
+            // Preview Viewport + Live/Rec Badge
+            AspectRatio(
+              aspectRatio: 16 / 9,
+              child: GestureDetector(
+                onTap: _screen
+                    ? null
+                    : () => showDialog<void>(
+                          context: context,
+                          builder: (dialogContext) => Dialog.fullscreen(
+                            backgroundColor: Colors.black,
+                            child: Stack(
+                              children: [
+                                Center(child: AspectRatio(aspectRatio: 16 / 9, child: _preview)),
+                                Positioned(
+                                  top: 16,
+                                  right: 16,
+                                  child: IconButton(
+                                    style: IconButton.styleFrom(backgroundColor: Colors.black54),
+                                    icon: const Icon(Icons.close, color: Colors.white),
+                                    onPressed: () => Navigator.of(dialogContext).pop(),
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeOut,
-                decoration: BoxDecoration(
-                  color: Colors.black,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: _live ? _liveRed : const Color(0xFF3A3A3A),
-                    width: _live ? 2 : 1,
-                  ),
-                  boxShadow: _live
-                      ? [
-                          BoxShadow(
-                            color: _liveRed.withAlpha(60),
-                            blurRadius: 18,
-                            spreadRadius: 1,
-                          ),
-                        ]
-                      : null,
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    _preview,
-                    if (_live)
-                      Positioned(
-                        top: 8,
-                        left: 8,
-        child: _LiveBadge(
-                          text: _fmt(_liveFor),
-                          label: _streamingSession ? 'LIVE' : 'REC',
-                        ),
-                      ),
-                    if (_countdownLeft > 0)
-                      Center(
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 250),
-                          transitionBuilder: (child, anim) => ScaleTransition(
-                            scale: anim,
-                            child: FadeTransition(opacity: anim, child: child),
-                          ),
-                          child: Text(
-                            '$_countdownLeft',
-                            key: ValueKey(_countdownLeft),
-                            style: const TextStyle(
-                              fontSize: 72,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
+                              ],
                             ),
                           ),
                         ),
-                      ),
-                  ],
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeOut,
+                  decoration: BoxDecoration(
+                    color: Colors.black,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: _live ? _liveRed : _cardBorder,
+                      width: _live ? 2 : 1,
+                    ),
+                    boxShadow: _live
+                        ? [
+                            BoxShadow(
+                              color: _liveRed.withAlpha(50),
+                              blurRadius: 20,
+                              spreadRadius: 2,
+                            ),
+                          ]
+                        : [
+                            BoxShadow(
+                              color: Colors.black.withAlpha(100),
+                              blurRadius: 8,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _preview,
+                      if (_live)
+                        Positioned(
+                          top: 12,
+                          left: 12,
+                          child: _LiveBadge(
+                            text: _fmt(_liveFor),
+                            label: _streamingSession ? 'LIVE' : 'REC',
+                          ),
+                        ),
+                      if (_countdownLeft > 0)
+                        Center(
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 250),
+                            transitionBuilder: (child, anim) => ScaleTransition(
+                              scale: anim,
+                              child: FadeTransition(opacity: anim, child: child),
+                            ),
+                            child: Text(
+                              '$_countdownLeft',
+                              key: ValueKey(_countdownLeft),
+                              style: const TextStyle(
+                                fontSize: 72,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-          // Status strip.
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: _panel,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  _live ? Icons.sensors : Icons.sensors_off,
-                  size: 16,
-                  color: _live ? _liveRed : Colors.grey,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    _status,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: Colors.white70),
+            const SizedBox(height: 12),
+            // Status & Stats bar
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: _cardBg,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: _cardBorder),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    _live ? Icons.sensors : Icons.sensors_off,
+                    size: 16,
+                    color: _live ? _liveRed : Colors.grey,
                   ),
-                ),
-                if (_stats.isNotEmpty)
-                  Text(
-                    _stats,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: _accent,
-                      fontFeatures: [FontFeature.tabularFigures()],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _status,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w500),
                     ),
                   ),
-                if (_live) ...[
-                  const SizedBox(width: 8),
-                  Text(
-                    '${_fps}fps ${_dropped}d',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Colors.white54,
-                      fontFeatures: [FontFeature.tabularFigures()],
+                  if (_stats.isNotEmpty)
+                    Text(
+                      _stats,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: _accent,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
                     ),
-                  ),
+                  if (_live) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      '${_fps}fps ${_dropped}d',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.white54,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
                 ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            // Primary Control Action Bar
+            Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: FilledButton.icon(
+                    onPressed: _starting ? null : _start,
+                    icon: Icon(Icons.fiber_manual_record, size: 16, color: _liveRed),
+                    label: Text(_target.isEmpty ? 'Mulai Rekam' : 'Mulai Siaran'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF262626),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: FilledButton.icon(
+                    onPressed: _stop,
+                    icon: const Icon(Icons.stop_rounded, size: 18),
+                    label: const Text('Stop'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF322222),
+                      foregroundColor: _liveRed,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ),
               ],
             ),
-          ),
-          const SizedBox(height: 12),
-          // Stream target.
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: _panel,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            const SizedBox(height: 10),
+            Row(
               children: [
-                const _SectionTitle('Stream Target'),
-                const SizedBox(height: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      final ok = await OpenObsStream.flipCamera();
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(ok ? 'Kamera dibalik' : 'Gagal / hanya aktif saat kamera live')),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.cameraswitch_rounded, size: 18),
+                    label: const Text('Flip Kamera'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      side: const BorderSide(color: _cardBorder),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      final ok = await OpenObsStream.pickOverlay();
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(ok ? 'Logo overlay dipilih' : 'Batal / gagal')),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.image_rounded, size: 18),
+                    label: const Text('Pilih Logo'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      side: const BorderSide(color: _cardBorder),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+
+            // ==========================================
+            // ORGANIZED STRUCTURED SETTINGS CARDS
+            // ==========================================
+            const _SectionHeader(title: 'Destinasi & Koneksi', icon: Icons.hub_rounded),
+            const SizedBox(height: 8),
+            _SettingsCard(
+              children: [
                 TextField(
                   controller: _url,
                   keyboardType: TextInputType.url,
                   onChanged: (_) => setState(() {}),
                   style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
-                  decoration: InputDecoration(
-                    hintText: 'rtmp://host/app/key',
-                    helperText: 'RTMP/RTMPS, SRT, RTSP. Kosongkan URL untuk rekam MP4 saja.',
+                  decoration: const InputDecoration(
+                    labelText: 'URL Server / Stream Key',
+                    hintText: 'rtmp://live.twitch.tv/app/...',
+                    helperText: 'Dukung RTMP, RTMPS, SRT, RTSP. Kosongkan untuk rekam lokal saja.',
                     helperMaxLines: 2,
-                    filled: true,
-                    fillColor: const Color(0xFF1A1A1A),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(6),
-                      borderSide: BorderSide.none,
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
                   ),
+                ),
+                const SizedBox(height: 12),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Auto-Reconnect', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                  subtitle: const Text('Otomatis coba sambung ulang 3x jika terputus', style: TextStyle(fontSize: 11, color: Colors.white54)),
+                  value: _reconnect,
+                  onChanged: (v) => setState(() {
+                    _reconnect = v;
+                    _saveSettings();
+                  }),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 12),
-          // Sources / settings.
-          Material(
-            color: _panel,
-            borderRadius: BorderRadius.circular(8),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
+            const SizedBox(height: 20),
+
+            const _SectionHeader(title: 'Sumber & Video', icon: Icons.videocam_rounded),
+            const SizedBox(height: 8),
+            _SettingsCard(
               children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(12, 12, 12, 0),
-                  child: Align(alignment: Alignment.centerLeft, child: _SectionTitle('Sumber & Pengaturan')),
-                ),
                 SwitchListTile(
-                  dense: true,
-                  title: const Text('Rekam layar (bukan kamera)', style: TextStyle(fontSize: 14)),
-                  subtitle: const Text('Butuh izin berbagi layar dari Android', style: TextStyle(fontSize: 11)),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Rekam Layar (Screen Capture)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                  subtitle: const Text('Siarkan layar HP alih-alih kamera depan/belakang', style: TextStyle(fontSize: 11, color: Colors.white54)),
                   value: _screen,
                   onChanged: (v) => setState(() {
                     _screen = v;
                     _saveSettings();
                   }),
                 ),
+                const Divider(),
                 SwitchListTile(
-                  dense: true,
-                  title: const Text('Rekam juga ke MP4', style: TextStyle(fontSize: 14)),
-                  subtitle: const Text('File disimpan di folder app (Android/data)', style: TextStyle(fontSize: 11)),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Simpan Rekaman ke File MP4', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                  subtitle: const Text('Simpan salinan lokal bersamaan dengan siaran', style: TextStyle(fontSize: 11, color: Colors.white54)),
                   value: _record,
                   onChanged: (v) => setState(() {
                     _record = v;
                     _saveSettings();
                   }),
                 ),
-                SwitchListTile(
-                  dense: true,
-                  title: const Text('Filter mic', style: TextStyle(fontSize: 14)),
-                  subtitle: const Text('Peredam noise + echo cancel', style: TextStyle(fontSize: 11)),
-                  value: _filters,
-                  onChanged: (v) => setState(() {
-                    _filters = v;
-                    _saveSettings();
-                  }),
-                ),
-                if (_recordPath.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                if (_recordPath.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.black26,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
                     child: Text(
-                      'File: $_recordPath',
-                      style: const TextStyle(fontSize: 10, color: Colors.white54),
+                      'Path: $_recordPath',
+                      style: const TextStyle(fontSize: 10, color: Colors.white54, fontFamily: 'monospace'),
                     ),
                   ),
+                ],
+                const Divider(),
                 SwitchListTile(
-                  dense: true,
-                  title: const Text('HEVC (H.265)', style: TextStyle(fontSize: 14)),
-                  subtitle: const Text('Lebih hemat bitrate; belum semua platform menerima', style: TextStyle(fontSize: 11)),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Encoder HEVC (H.265)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                  subtitle: const Text('Kompresi tinggi, hemat bandwidth (opsional)', style: TextStyle(fontSize: 11, color: Colors.white54)),
                   value: _hevc,
                   onChanged: (v) => setState(() {
                     _hevc = v;
                     _saveSettings();
                   }),
                 ),
-                if (_screen)
-                  SwitchListTile(
-                    dense: true,
-                    title: const Text('Audio internal + mic', style: TextStyle(fontSize: 14)),
-                    subtitle: const Text('Menangkap suara aplikasi lain (Android 10+)', style: TextStyle(fontSize: 11)),
-                    value: _internalAudio,
-                    onChanged: (v) => setState(() {
-                      _internalAudio = v;
-                      _saveSettings();
-                    }),
-                  ),
+                const Divider(),
                 SwitchListTile(
-                  dense: true,
-                  title: const Text('Mirror preview', style: TextStyle(fontSize: 14)),
-                  subtitle: const Text('Hanya tampilan, hasil stream tidak dibalik', style: TextStyle(fontSize: 11)),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Mirror Preview Kamera', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                  subtitle: const Text('Cerminkan tampilan preview (hasil akhir tetap normal)', style: TextStyle(fontSize: 11, color: Colors.white54)),
                   value: _mirror,
                   onChanged: (v) {
                     setState(() => _mirror = v);
@@ -630,141 +722,161 @@ class _StudioScreenState extends State<StudioScreen> {
                     _saveSettings();
                   },
                 ),
+                const Divider(),
                 SwitchListTile(
-                  dense: true,
-                  title: const Text('Auto-reconnect', style: TextStyle(fontSize: 14)),
-                  subtitle: const Text('Coba 3x ulang, jeda 2 detik', style: TextStyle(fontSize: 11)),
-                  value: _reconnect,
-                  onChanged: (v) => setState(() {
-                    _reconnect = v;
-                    _saveSettings();
-                  }),
-                ),
-                SwitchListTile(
-                  dense: true,
-                  title: const Text('Countdown 3 detik', style: TextStyle(fontSize: 14)),
-                  subtitle: const Text('Sebelum mulai live/rekam', style: TextStyle(fontSize: 11)),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Countdown 3 Detik', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                  subtitle: const Text('Hitung mundur sebelum live/rekam dimulai', style: TextStyle(fontSize: 11, color: Colors.white54)),
                   value: _countdown,
                   onChanged: (v) => setState(() {
                     _countdown = v;
                     _saveSettings();
                   }),
                 ),
+                const Divider(),
                 SwitchListTile(
-                  dense: true,
-                  title: const Text('Kunci landscape saat live', style: TextStyle(fontSize: 14)),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Kunci Posisi Landscape', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
                   value: _lockLandscape,
                   onChanged: (v) => setState(() {
                     _lockLandscape = v;
                     _saveSettings();
                   }),
                 ),
-                ListTile(
-                  dense: true,
-                  title: const Text('Kualitas video', style: TextStyle(fontSize: 14)),
-                  subtitle: Text(
-                    '${_quality.label} · $_bitrateKbps kbps · butuh upload ≥ ${(_bitrateKbps / 1024 * 1.5).toStringAsFixed(1)} Mbps',
-                    style: const TextStyle(fontSize: 11),
-                  ),
-                  trailing: DropdownButton<QualityPreset>(
-                    value: _quality,
-                    underline: const SizedBox.shrink(),
-                    items: [
-                      for (final q in QualityPreset.all)
-                        DropdownMenuItem(value: q, child: Text(q.label)),
-                    ],
-                    onChanged: (q) {
-                      if (q != null) {
-                        setState(() {
-                          _quality = q;
-                          _bitrateKbps = q.bitrate ~/ 1024;
-                        });
-                        _saveSettings();
-                      }
-                    },
-                  ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Expanded(child: Text('Kualitas Resolusi', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
+                    DropdownButton<QualityPreset>(
+                      value: _quality,
+                      underline: const SizedBox.shrink(),
+                      dropdownColor: _cardBg,
+                      items: [
+                        for (final q in QualityPreset.all)
+                          DropdownMenuItem(value: q, child: Text(q.label, style: const TextStyle(fontSize: 13))),
+                      ],
+                      onChanged: (q) {
+                        if (q != null) {
+                          setState(() {
+                            _quality = q;
+                            _bitrateKbps = q.bitrate ~/ 1024;
+                          });
+                          _saveSettings();
+                        }
+                      },
+                    ),
+                  ],
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      const Text('Bitrate', style: TextStyle(fontSize: 13)),
-                      Expanded(
-                        child: Slider(
-                          value: _bitrateKbps.toDouble().clamp(500, 8000).toDouble(),
-                          min: 500,
-                          max: 8000,
-                          divisions: 30,
-                          onChanged: (v) {
-                            setState(() => _bitrateKbps = v.round());
-                            _saveSettings();
-                          },
-                        ),
-                      ),
-                      SizedBox(
-                        width: 64,
-                        child: Text('$_bitrateKbps k', style: const TextStyle(fontSize: 12)),
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        icon: Icon(_muted ? Icons.mic_off : Icons.mic),
-                        color: _muted ? _liveRed : null,
-                        tooltip: 'Mute mic',
-                        onPressed: () {
-                          setState(() => _muted = !_muted);
-                          OpenObsStream.setAudioMute(_muted);
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Text('Bitrate', style: TextStyle(fontSize: 13, color: Colors.white70)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Slider(
+                        value: _bitrateKbps.toDouble().clamp(500, 8000).toDouble(),
+                        min: 500,
+                        max: 8000,
+                        divisions: 30,
+                        onChanged: (v) {
+                          setState(() => _bitrateKbps = v.round());
                           _saveSettings();
                         },
                       ),
-                      Expanded(
-                        child: Slider(
-                          value: _volume.toDouble(),
-                          min: 0,
-                          max: 100,
-                          divisions: 20,
-                          onChanged: (v) {
-                            setState(() => _volume = v.round());
-                            OpenObsStream.setAudioVolume(_volume);
-                            _saveSettings();
-                          },
-                        ),
-                      ),
-                      SizedBox(
-                        width: 44,
-                        child: Text('$_volume%', style: const TextStyle(fontSize: 12)),
-                      ),
-                    ],
-                  ),
+                    ),
+                    SizedBox(
+                      width: 54,
+                      child: Text('$_bitrateKbps k', style: const TextStyle(fontSize: 12, fontFamily: 'monospace', color: _accent)),
+                    ),
+                  ],
                 ),
+              ],
+            ),
+            const SizedBox(height: 20),
+
+            const _SectionHeader(title: 'Audio & Mixer', icon: Icons.mic_rounded),
+            const SizedBox(height: 8),
+            _SettingsCard(
+              children: [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Peredam Bising & Echo (DSP)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                  subtitle: const Text('Pembersih suara mikrofon bawaan', style: TextStyle(fontSize: 11, color: Colors.white54)),
+                  value: _filters,
+                  onChanged: (v) => setState(() {
+                    _filters = v;
+                    _saveSettings();
+                  }),
+                ),
+                if (_screen) ...[
+                  const Divider(),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Audio Internal (Android 10+)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                    subtitle: const Text('Tangkap suara game/aplikasi saat rekam layar', style: TextStyle(fontSize: 11, color: Colors.white54)),
+                    value: _internalAudio,
+                    onChanged: (v) => setState(() {
+                      _internalAudio = v;
+                      _saveSettings();
+                    }),
+                  ),
+                ],
+                const Divider(),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    IconButton(
+                      style: IconButton.styleFrom(
+                        backgroundColor: _muted ? _liveRed.withAlpha(40) : Colors.transparent,
+                      ),
+                      icon: Icon(_muted ? Icons.mic_off_rounded : Icons.mic_rounded),
+                      color: _muted ? _liveRed : Colors.white70,
+                      tooltip: 'Mute Mikrofon',
+                      onPressed: () {
+                        setState(() => _muted = !_muted);
+                        OpenObsStream.setAudioMute(_muted);
+                        _saveSettings();
+                      },
+                    ),
+                    Expanded(
+                      child: Slider(
+                        value: _volume.toDouble(),
+                        min: 0,
+                        max: 100,
+                        divisions: 20,
+                        onChanged: (v) {
+                          setState(() => _volume = v.round());
+                          OpenObsStream.setAudioVolume(_volume);
+                          _saveSettings();
+                        },
+                      ),
+                    ),
+                    SizedBox(
+                      width: 44,
+                      child: Text('$_volume%', style: const TextStyle(fontSize: 12, fontFamily: 'monospace')),
+                    ),
+                  ],
+                ),
+                // Live VU Meter Bar
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                   child: Row(
                     children: [
-                      Icon(
-                        _muted ? Icons.mic_off : Icons.graphic_eq,
-                        size: 16,
-                        color: Colors.white38,
-                      ),
+                      const Icon(Icons.graphic_eq, size: 14, color: Colors.white38),
                       const SizedBox(width: 8),
                       Expanded(
                         child: ValueListenableBuilder<int>(
                           valueListenable: _level,
                           builder: (context, level, _) => TweenAnimationBuilder<double>(
                             tween: Tween<double>(begin: 0, end: level / 100),
-                            duration: const Duration(milliseconds: 140),
+                            duration: const Duration(milliseconds: 120),
                             curve: Curves.easeOut,
                             builder: (context, value, _) => ClipRRect(
                               borderRadius: BorderRadius.circular(4),
                               child: LinearProgressIndicator(
                                 value: value.clamp(0.0, 1.0).toDouble(),
                                 minHeight: 6,
-                                backgroundColor: _panelHigh,
+                                backgroundColor: const Color(0xFF2A2A2A),
                                 valueColor: AlwaysStoppedAnimation(
                                   value > 0.85
                                       ? _liveRed
@@ -778,217 +890,208 @@ class _StudioScreenState extends State<StudioScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      const Text('level', style: TextStyle(fontSize: 10, color: Colors.white38)),
-                    ],
-                  ),
-                ),
-                ListTile(
-                  dense: true,
-                  title: const Text('Posisi logo', style: TextStyle(fontSize: 14)),
-                  trailing: DropdownButton<String>(
-                    value: _corner,
-                    underline: const SizedBox.shrink(),
-                    items: const [
-                      DropdownMenuItem(value: 'topLeft', child: Text('Kiri atas')),
-                      DropdownMenuItem(value: 'topRight', child: Text('Kanan atas')),
-                      DropdownMenuItem(value: 'bottomLeft', child: Text('Kiri bawah')),
-                      DropdownMenuItem(value: 'bottomRight', child: Text('Kanan bawah')),
-                    ],
-                    onChanged: (c) {
-                      if (c != null) {
-                        setState(() => _corner = c);
-                        OpenObsStream.setOverlayPosition(c);
-                        _saveSettings();
-                      }
-                    },
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      const Text('Ukuran logo', style: TextStyle(fontSize: 13)),
-                      Expanded(
-                        child: Slider(
-                          value: _overlayScale.toDouble(),
-                          min: 5,
-                          max: 50,
-                          divisions: 9,
-                          onChanged: (v) {
-                            setState(() => _overlayScale = v.round());
-                            OpenObsStream.setOverlayScale(_overlayScale);
-                            _saveSettings();
-                          },
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Hapus semua overlay',
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () {
-                          setState(() => _overlayText = '');
-                          _textOverlay.clear();
-                          OpenObsStream.clearOverlay();
-                          _saveSettings();
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _textOverlay,
-                          style: const TextStyle(fontSize: 13),
-                          decoration: const InputDecoration(
-                            hintText: 'Teks overlay…',
-                            isDense: true,
-                          ),
-                          onSubmitted: (t) {
-                            setState(() => _overlayText = t);
-                            OpenObsStream.setTextOverlay(t);
-                            _saveSettings();
-                          },
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Pasang teks',
-                        icon: const Icon(Icons.title),
-                        onPressed: () {
-                          final t = _textOverlay.text.trim();
-                          setState(() => _overlayText = t);
-                          OpenObsStream.setTextOverlay(t);
-                          _saveSettings();
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          final ok = await OpenObsStream.pickChroma();
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(ok ? 'Background green screen dipilih' : 'Batal / gagal')),
-                            );
-                          }
-                        },
-                        icon: const Icon(Icons.wallpaper, size: 18),
-                        label: const Text('Green screen'),
-                      ),
-                      Expanded(
-                        child: Slider(
-                          value: _chromaSensitivity,
-                          min: 0.1,
-                          max: 1,
-                          divisions: 9,
-                          onChanged: (v) {
-                            setState(() => _chromaSensitivity = v);
-                            OpenObsStream.setChromaSensitivity(v);
-                            _saveSettings();
-                          },
-                        ),
-                      ),
+                      const Text('VU', style: TextStyle(fontSize: 10, color: Colors.white38, fontWeight: FontWeight.w600)),
                     ],
                   ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 12),
-          // Controls.
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: _starting ? null : _start,
-                  icon: Icon(Icons.fiber_manual_record, size: 16, color: _liveRed),
-                  label: Text(_target.isEmpty ? 'Rekam' : 'Start'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _panelHigh,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
+            const SizedBox(height: 20),
+
+            const _SectionHeader(title: 'Overlay & Green Screen', icon: Icons.layers_rounded),
+            const SizedBox(height: 8),
+            _SettingsCard(
+              children: [
+                Row(
+                  children: [
+                    const Expanded(child: Text('Posisi Logo Watermark', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
+                    DropdownButton<String>(
+                      value: _corner,
+                      underline: const SizedBox.shrink(),
+                      dropdownColor: _cardBg,
+                      items: const [
+                        DropdownMenuItem(value: 'topLeft', child: Text('Kiri Atas')),
+                        DropdownMenuItem(value: 'topRight', child: Text('Kanan Atas')),
+                        DropdownMenuItem(value: 'bottomLeft', child: Text('Kiri Bawah')),
+                        DropdownMenuItem(value: 'bottomRight', child: Text('Kanan Bawah')),
+                      ],
+                      onChanged: (c) {
+                        if (c != null) {
+                          setState(() => _corner = c);
+                          OpenObsStream.setOverlayPosition(c);
+                          _saveSettings();
+                        }
+                      },
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: _stop,
-                  icon: const Icon(Icons.stop, size: 16),
-                  label: const Text('Stop'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _panelHigh,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Text('Ukuran Logo', style: TextStyle(fontSize: 13, color: Colors.white70)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Slider(
+                        value: _overlayScale.toDouble(),
+                        min: 5,
+                        max: 50,
+                        divisions: 9,
+                        onChanged: (v) {
+                          setState(() => _overlayScale = v.round());
+                          OpenObsStream.setOverlayScale(_overlayScale);
+                          _saveSettings();
+                        },
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Hapus Semua Overlay',
+                      icon: const Icon(Icons.delete_outline_rounded, color: Colors.white54),
+                      onPressed: () {
+                        setState(() => _overlayText = '');
+                        _textOverlay.clear();
+                        OpenObsStream.clearOverlay();
+                        _saveSettings();
+                      },
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () async {
-                    final ok = await OpenObsStream.flipCamera();
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(ok ? 'Kamera dibalik' : 'Gagal / hanya aktif saat kamera live')),
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.cameraswitch, size: 18),
-                  label: const Text('Flip'),
+                const Divider(),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _textOverlay,
+                        style: const TextStyle(fontSize: 13),
+                        decoration: const InputDecoration(
+                          hintText: 'Tulis teks overlay watermark...',
+                          isDense: true,
+                        ),
+                        onSubmitted: (t) {
+                          setState(() => _overlayText = t);
+                          OpenObsStream.setTextOverlay(t);
+                          _saveSettings();
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF2A2A2A),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      ),
+                      onPressed: () {
+                        final t = _textOverlay.text.trim();
+                        setState(() => _overlayText = t);
+                        OpenObsStream.setTextOverlay(t);
+                        _saveSettings();
+                      },
+                      child: const Text('Pasang'),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () async {
-                    final ok = await OpenObsStream.pickOverlay();
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(ok ? 'Overlay logo dipilih' : 'Batal / gagal')),
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.image, size: 18),
-                  label: const Text('Logo'),
+                const Divider(),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final ok = await OpenObsStream.pickChroma();
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(ok ? 'Green screen background dipilih' : 'Batal / gagal')),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.wallpaper_rounded, size: 16),
+                      label: const Text('Chroma Key'),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Sensitivitas', style: TextStyle(fontSize: 11, color: Colors.white54)),
+                          Slider(
+                            value: _chromaSensitivity,
+                            min: 0.1,
+                            max: 1,
+                            divisions: 9,
+                            onChanged: (v) {
+                              setState(() => _chromaSensitivity = v);
+                              OpenObsStream.setChromaSensitivity(v);
+                              _saveSettings();
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+            const SizedBox(height: 32),
           ],
-          ),
         ),
       ),
     );
   }
 }
 
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({required this.title, required this.icon});
 
-  final String text;
+  final String title;
+  final IconData icon;
 
   @override
-  Widget build(BuildContext context) => Text(
-        text.toUpperCase(),
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 1.2,
-          color: Colors.white54,
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: _accent),
+        const SizedBox(width: 8),
+        Text(
+          title.toUpperCase(),
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.2,
+            color: Colors.white70,
+          ),
         ),
-      );
+      ],
+    );
+  }
+}
+
+class _SettingsCard extends StatelessWidget {
+  const _SettingsCard({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _cardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _cardBorder),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(80),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
+  }
 }
 
 class _LiveBadge extends StatelessWidget {
@@ -999,10 +1102,16 @@ class _LiveBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
           color: _liveRed,
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(6),
+          boxShadow: [
+            BoxShadow(
+              color: _liveRed.withAlpha(100),
+              blurRadius: 8,
+            ),
+          ],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
