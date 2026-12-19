@@ -20,6 +20,13 @@ class OpenObsStream {
     return ok ?? false;
   }
 
+  /// Streams the screen (with microphone audio) instead of the camera.
+  /// Android shows the MediaProjection consent dialog.
+  static Future<bool> startScreen(String url) async {
+    final ok = await _channel.invokeMethod<bool>('startScreen', {'url': url});
+    return ok ?? false;
+  }
+
   static Future<bool> stop() async {
     final ok = await _channel.invokeMethod<bool>('stop');
     return ok ?? false;

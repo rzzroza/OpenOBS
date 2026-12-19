@@ -32,6 +32,7 @@ class StudioScreen extends StatefulWidget {
 class _StudioScreenState extends State<StudioScreen> {
   final _url = TextEditingController(text: 'rtmp://');
   String _status = 'idle';
+  bool _screen = false;
 
   @override
   void initState() {
@@ -49,7 +50,12 @@ class _StudioScreenState extends State<StudioScreen> {
 
   Future<void> _start() async {
     try {
-      await OpenObsStream.start(_url.text.trim());
+      final url = _url.text.trim();
+      if (_screen) {
+        await OpenObsStream.startScreen(url);
+      } else {
+        await OpenObsStream.start(url);
+      }
     } on PlatformException catch (e) {
       setState(() => _status = 'error: ${e.message}');
     }
@@ -63,9 +69,19 @@ class _StudioScreenState extends State<StudioScreen> {
     }
   }
 
-  Widget get _preview => !kIsWeb && Platform.isAndroid
-      ? const AndroidView(viewType: OpenObsStream.previewViewType)
-      : const ColoredBox(color: Colors.black);
+  Widget get _preview => _screen
+      ? const ColoredBox(
+          color: Colors.black,
+          child: Center(
+            child: Text(
+              'Mode layar: konten layar sedang dikirim',
+              style: TextStyle(color: Colors.white70),
+            ),
+          ),
+        )
+      : !kIsWeb && Platform.isAndroid
+          ? const AndroidView(viewType: OpenObsStream.previewViewType)
+          : const ColoredBox(color: Colors.black);
 
   @override
   Widget build(BuildContext context) {
@@ -95,6 +111,13 @@ class _StudioScreenState extends State<StudioScreen> {
                 hintText: 'rtmp://host/app/key',
               ),
             ),
+          ),
+          SwitchListTile(
+            dense: true,
+            title: const Text('Rekam layar (bukan kamera)'),
+            subtitle: const Text('Butuh izin berbagi layar dari Android'),
+            value: _screen,
+            onChanged: (v) => setState(() => _screen = v),
           ),
           Text(_status),
           Padding(
