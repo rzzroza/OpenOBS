@@ -264,11 +264,10 @@ class _StudioScreenState extends State<StudioScreen> {
           ),
           const SizedBox(height: 12),
           // Sources / settings.
-          Container(
-            decoration: BoxDecoration(
-              color: _panel,
-              borderRadius: BorderRadius.circular(8),
-            ),
+          Material(
+            color: _panel,
+            borderRadius: BorderRadius.circular(8),
+            clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
                 const Padding(
