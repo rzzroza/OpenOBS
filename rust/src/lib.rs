@@ -13,18 +13,8 @@ impl Canvas {
 }
 
 pub fn pick_h264_encoder(available: &[&str]) -> Option<&'static str> {
-    let pref = ["amcvidenc", "x264enc", "openh264enc"];
-    for &p in &pref {
-        if available.contains(&p) {
-            return Some(match p {
-                "amcvidenc" => "amcvidenc",
-                "x264enc" => "x264enc",
-                "openh264enc" => "openh264enc",
-                _ => p,
-            });
-        }
-    }
-    None
+    const PREF: [&str; 3] = ["amcvidenc", "x264enc", "openh264enc"];
+    PREF.into_iter().find(|p| available.contains(p))
 }
 
 pub struct Layer {
