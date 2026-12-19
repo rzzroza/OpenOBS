@@ -22,7 +22,7 @@ const _bg = Color(0xFF1E1E1E);
 const _panel = Color(0xFF252525);
 const _panelHigh = Color(0xFF2E2E2E);
 const _accent = Color(0xFF63C6FF);
-const _live = Color(0xFFE53935);
+const _liveRed = Color(0xFFE53935);
 
 class OpenObsApp extends StatelessWidget {
   const OpenObsApp({super.key});
@@ -174,7 +174,7 @@ class _StudioScreenState extends State<StudioScreen> {
                 color: Colors.black,
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: _live ? _live : const Color(0xFF3A3A3A),
+                  color: _live ? _liveRed : const Color(0xFF3A3A3A),
                   width: _live ? 2 : 1,
                 ),
               ),
@@ -206,7 +206,7 @@ class _StudioScreenState extends State<StudioScreen> {
                 Icon(
                   _live ? Icons.sensors : Icons.sensors_off,
                   size: 16,
-                  color: _live ? _live : Colors.grey,
+                  color: _live ? _liveRed : Colors.grey,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -306,7 +306,7 @@ class _StudioScreenState extends State<StudioScreen> {
               Expanded(
                 child: FilledButton.icon(
                   onPressed: _start,
-                  icon: const Icon(Icons.fiber_manual_record, size: 16, color: _live),
+                  icon: Icon(Icons.fiber_manual_record, size: 16, color: _liveRed),
                   label: const Text('Start'),
                   style: FilledButton.styleFrom(
                     backgroundColor: _panelHigh,
@@ -395,7 +395,7 @@ class _LiveBadge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
-          color: _live,
+          color: _liveRed,
           borderRadius: BorderRadius.circular(4),
         ),
         child: const Text(
