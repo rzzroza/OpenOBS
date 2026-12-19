@@ -8,8 +8,8 @@ class OpenObsStream {
 
   /// Receives native connection events: connecting, connected, failed: ...,
   /// disconnected, auth error, auth success.
-  static Future<void> onStatus(ValueChanged<String> handler) {
-    return _channel.setMethodCallHandler((call) async {
+  static void onStatus(ValueChanged<String> handler) {
+    _channel.setMethodCallHandler((call) async {
       if (call.method == 'status') handler(call.arguments as String);
       return null;
     });
