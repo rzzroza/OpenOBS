@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:openobs_stream/openobs_stream.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 void main() => runApp(const OpenObsApp());
 
@@ -47,11 +46,6 @@ class _StudioScreenState extends State<StudioScreen> {
   }
 
   Future<void> _start() async {
-    final permissions = await [Permission.camera, Permission.microphone].request();
-    if (permissions.values.any((status) => !status.isGranted)) {
-      setState(() => _status = 'permission denied');
-      return;
-    }
     try {
       await OpenObsStream.start(_url.text.trim());
     } on PlatformException catch (e) {

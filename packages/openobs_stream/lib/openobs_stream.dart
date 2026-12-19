@@ -24,9 +24,4 @@ class OpenObsStream {
     final ok = await _channel.invokeMethod<bool>('stop');
     return ok ?? false;
   }
-
-  static Future<bool> switchCamera() async {
-    final ok = await _channel.invokeMethod<bool>('switchCamera');
-    return ok ?? false;
-  }
 }
