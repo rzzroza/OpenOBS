@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show FontFeature;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -7,7 +8,21 @@ import 'package:openobs_stream/openobs_stream.dart';
 
 import 'guide_screen.dart';
 
-void main() => runApp(const OpenObsApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Color(0xFF151515),
+    statusBarIconBrightness: Brightness.light,
+  ));
+  runApp(const OpenObsApp());
+}
+
+/// OBS-style dark palette.
+const _bg = Color(0xFF1E1E1E);
+const _panel = Color(0xFF252525);
+const _panelHigh = Color(0xFF2E2E2E);
+const _accent = Color(0xFF63C6FF);
+const _live = Color(0xFFE53935);
 
 class OpenObsApp extends StatelessWidget {
   const OpenObsApp({super.key});
@@ -16,7 +31,31 @@ class OpenObsApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'OpenOBS Mobile',
-      theme: ThemeData(colorSchemeSeed: Colors.deepPurple, useMaterial3: true),
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        colorSchemeSeed: _accent,
+        scaffoldBackgroundColor: _bg,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFF151515),
+          elevation: 0,
+          titleTextStyle: TextStyle(
+            color: Colors.white,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.4,
+          ),
+        ),
+        switchTheme: SwitchThemeData(
+          thumbColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? _accent : Colors.grey,
+          ),
+          trackColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? _accent.withAlpha(80) : _panelHigh,
+          ),
+        ),
+      ),
       home: const StudioScreen(),
     );
   }
@@ -36,6 +75,7 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _record = true;
   bool _filters = true;
   String _stats = '';
+  bool _live = false;
 
   @override
   void initState() {
@@ -47,6 +87,8 @@ class _StudioScreenState extends State<StudioScreen> {
           _stats = status;
         } else {
           _status = status;
+          if (status == 'connected') _live = true;
+          if (status == 'disconnected' || status.startsWith('failed')) _live = false;
         }
       });
     });
@@ -74,6 +116,7 @@ class _StudioScreenState extends State<StudioScreen> {
   Future<void> _stop() async {
     try {
       await OpenObsStream.stop();
+      if (mounted) setState(() => _live = false);
     } on PlatformException catch (e) {
       setState(() => _status = 'error: ${e.message}');
     }
@@ -97,7 +140,17 @@ class _StudioScreenState extends State<StudioScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('OpenOBS Mobile'),
+        title: Row(
+          children: [
+            Container(
+              width: 10,
+              height: 10,
+              decoration: const BoxDecoration(color: _accent, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 8),
+            const Text('OpenOBS Mobile'),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'Panduan RTMP',
@@ -108,87 +161,251 @@ class _StudioScreenState extends State<StudioScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          Expanded(child: _preview),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: TextField(
-              controller: _url,
-              keyboardType: TextInputType.url,
-              decoration: const InputDecoration(
-                labelText: 'RTMP URL',
-                hintText: 'rtmp://host/app/key',
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+          // Preview + LIVE badge, OBS style.
+          AspectRatio(
+            aspectRatio: 16 / 9,
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.black,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: _live ? _live : const Color(0xFF3A3A3A),
+                  width: _live ? 2 : 1,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _preview,
+                  if (_live)
+                    const Positioned(
+                      top: 8,
+                      left: 8,
+                      child: _LiveBadge(),
+                    ),
+                ],
               ),
             ),
           ),
-          SwitchListTile(
-            dense: true,
-            title: const Text('Rekam layar (bukan kamera)'),
-            subtitle: const Text('Butuh izin berbagi layar dari Android'),
-            value: _screen,
-            onChanged: (v) => setState(() => _screen = v),
-          ),
-          SwitchListTile(
-            dense: true,
-            title: const Text('Rekam juga ke MP4'),
-            subtitle: const Text('File disimpan di folder app (Android/data)'),
-            value: _record,
-            onChanged: (v) => setState(() => _record = v),
-          ),
-          SwitchListTile(
-            dense: true,
-            title: const Text('Filter mic'),
-            subtitle: const Text('Peredam noise + echo cancel'),
-            value: _filters,
-            onChanged: (v) => setState(() => _filters = v),
-          ),
-          Text(_status),
-          Text(
-            _stats,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(12),
+          const SizedBox(height: 12),
+          // Status strip.
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: _panel,
+              borderRadius: BorderRadius.circular(8),
+            ),
             child: Row(
               children: [
+                Icon(
+                  _live ? Icons.sensors : Icons.sensors_off,
+                  size: 16,
+                  color: _live ? _live : Colors.grey,
+                ),
+                const SizedBox(width: 8),
                 Expanded(
-                  child: FilledButton(onPressed: _start, child: const Text('Start')),
+                  child: Text(
+                    _status,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: Colors.white70),
+                  ),
                 ),
-                const SizedBox(width: 8),
-                OutlinedButton(onPressed: _stop, child: const Text('Stop')),
-                const SizedBox(width: 8),
-                IconButton(
-                  onPressed: () async {
-                    final ok = await OpenObsStream.flipCamera();
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(ok ? 'Kamera dibalik' : 'Gagal / Hanya aktif saat kamera live')),
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.cameraswitch),
-                  tooltip: 'Ganti Kamera',
-                ),
-                IconButton(
-                  onPressed: () async {
-                    final ok = await OpenObsStream.pickOverlay();
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(ok ? 'Overlay logo dipilih' : 'Batal / Gagal')),
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.image),
-                  tooltip: 'Logo Overlay',
+                if (_stats.isNotEmpty)
+                  Text(
+                    _stats,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: _accent,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          // Stream target.
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: _panel,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _SectionTitle('Stream Target'),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _url,
+                  keyboardType: TextInputType.url,
+                  style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+                  decoration: InputDecoration(
+                    hintText: 'rtmp://host/app/key',
+                    filled: true,
+                    fillColor: const Color(0xFF1A1A1A),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(6),
+                      borderSide: BorderSide.none,
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                  ),
                 ),
               ],
             ),
           ),
+          const SizedBox(height: 12),
+          // Sources / settings.
+          Container(
+            decoration: BoxDecoration(
+              color: _panel,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(12, 12, 12, 0),
+                  child: Align(alignment: Alignment.centerLeft, child: _SectionTitle('Sumber & Pengaturan')),
+                ),
+                SwitchListTile(
+                  dense: true,
+                  title: const Text('Rekam layar (bukan kamera)', style: TextStyle(fontSize: 14)),
+                  subtitle: const Text('Butuh izin berbagi layar dari Android', style: TextStyle(fontSize: 11)),
+                  value: _screen,
+                  onChanged: (v) => setState(() => _screen = v),
+                ),
+                SwitchListTile(
+                  dense: true,
+                  title: const Text('Rekam juga ke MP4', style: TextStyle(fontSize: 14)),
+                  subtitle: const Text('File disimpan di folder app (Android/data)', style: TextStyle(fontSize: 11)),
+                  value: _record,
+                  onChanged: (v) => setState(() => _record = v),
+                ),
+                SwitchListTile(
+                  dense: true,
+                  title: const Text('Filter mic', style: TextStyle(fontSize: 14)),
+                  subtitle: const Text('Peredam noise + echo cancel', style: TextStyle(fontSize: 11)),
+                  value: _filters,
+                  onChanged: (v) => setState(() => _filters = v),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          // Controls.
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: _start,
+                  icon: const Icon(Icons.fiber_manual_record, size: 16, color: _live),
+                  label: const Text('Start'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _panelHigh,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: _stop,
+                  icon: const Icon(Icons.stop, size: 16),
+                  label: const Text('Stop'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _panelHigh,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    final ok = await OpenObsStream.flipCamera();
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(ok ? 'Kamera dibalik' : 'Gagal / hanya aktif saat kamera live')),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.cameraswitch, size: 18),
+                  label: const Text('Flip'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    final ok = await OpenObsStream.pickOverlay();
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(ok ? 'Overlay logo dipilih' : 'Batal / gagal')),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.image, size: 18),
+                  label: const Text('Logo'),
+                ),
+              ),
+            ],
+          ),
         ],
+        ),
       ),
     );
   }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+        text.toUpperCase(),
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 1.2,
+          color: Colors.white54,
+        ),
+      );
+}
+
+class _LiveBadge extends StatelessWidget {
+  const _LiveBadge();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: _live,
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: const Text(
+          'LIVE',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1,
+          ),
+        ),
+      );
 }
