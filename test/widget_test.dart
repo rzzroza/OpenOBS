@@ -7,13 +7,15 @@ void main() {
   testWidgets('studio screen shows controls', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const OpenObsApp());
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.text('Open OBS'), findsOneWidget);
-    expect(find.byType(TextField), findsOneWidget);
     expect(find.text('Mulai Rekam'), findsOneWidget);
     expect(find.text('Stop'), findsOneWidget);
-    expect(find.text('Rekam Layar (Screen Capture)'), findsOneWidget);
+
+    // ListView builds lazily; scroll each target into view before asserting.
+    await tester.scrollUntilVisible(find.byType(TextField), 300);
+    await tester.scrollUntilVisible(find.text('Rekam Layar (Screen Capture)'), 300);
     expect(find.text('Simpan Rekaman ke File MP4'), findsOneWidget);
   });
 }
