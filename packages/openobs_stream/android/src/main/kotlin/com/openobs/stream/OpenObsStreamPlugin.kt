@@ -98,6 +98,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private var lastFps = 0
     private var currentRecordPath = ""
     private var rmsLevel = 0.0f
+    private var lastLevelAt = 0L
 
     private val recordListener = object : RecordController.Listener {
         override fun onStatusChange(status: RecordController.Status) = notify("record: $status")
@@ -471,7 +472,15 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 stream = null
             }
             val cam = Camera2Source(ctx).also { cameraSource = it }
-            val mic = RmsAudioSource { rmsLevel = it }.also { micSource = it }
+            val mic = RmsAudioSource { level ->
+                rmsLevel = level
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - lastLevelAt >= 100) {
+                    lastLevelAt = now
+                    val shown = if (audioMuted) 0 else (level * 100).toInt().coerceIn(0, 100)
+                    notify("level: $shown")
+                }
+            }.also { micSource = it }
             val s = GenericStream(ctx, checker, cam, mic).also { stream = it }
             if (!s.isStreaming) {
                 if (s.isOnPreview) s.stopPreview()
@@ -595,7 +604,15 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 if (internalAudio && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     InternalAudioSource(projection).also { internalSource = it }
                 } else {
-                    RmsAudioSource { rmsLevel = it }.also { micSource = it }
+                    RmsAudioSource { level ->
+                        rmsLevel = level
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (now - lastLevelAt >= 100) {
+                            lastLevelAt = now
+                            val shown = if (audioMuted) 0 else (level * 100).toInt().coerceIn(0, 100)
+                            notify("level: $shown")
+                        }
+                    }.also { micSource = it }
                 },
             ).also { stream = it }
             val (w, h) = when (resolutionPreset) {

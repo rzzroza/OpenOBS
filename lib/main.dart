@@ -40,7 +40,7 @@ class OpenObsApp extends StatelessWidget {
         colorSchemeSeed: _accent,
         scaffoldBackgroundColor: _bg,
         splashFactory: InkSparkle.splashFactory,
-        pageTransitionsTheme: const PageTransitionsTheme(
+        pageTransitionsTheme: PageTransitionsTheme(
           builders: {TargetPlatform.android: CupertinoPageTransitionsBuilder()},
         ),
         appBarTheme: const AppBarTheme(
@@ -969,7 +969,8 @@ class _StudioScreenState extends State<StudioScreen> {
               ),
             ],
           ),
-        ],
+          ],
+          ),
         ),
       ),
     );
