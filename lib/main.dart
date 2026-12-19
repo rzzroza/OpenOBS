@@ -39,9 +39,15 @@ class OpenObsApp extends StatelessWidget {
         brightness: Brightness.dark,
         colorSchemeSeed: _accent,
         scaffoldBackgroundColor: _bg,
+        splashFactory: InkSparkle.splashFactory,
+        pageTransitionsTheme: const PageTransitionsTheme(
+          builders: {TargetPlatform.android: CupertinoPageTransitionsBuilder()},
+        ),
         appBarTheme: const AppBarTheme(
           backgroundColor: Color(0xFF151515),
           elevation: 0,
+          scrolledUnderElevation: 0,
+          titleSpacing: 16,
           titleTextStyle: TextStyle(
             color: Colors.white,
             fontSize: 17,
@@ -49,6 +55,22 @@ class OpenObsApp extends StatelessWidget {
             letterSpacing: 0.4,
           ),
         ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: const Color(0xFF1A1A1A),
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide.none,
+          ),
+        ),
+        sliderTheme: const SliderThemeData(
+          trackHeight: 3,
+          thumbShape: RoundSliderThumbShape(enabledThumbRadius: 7),
+          overlayShape: RoundSliderOverlayShape(overlayRadius: 16),
+        ),
+        dividerTheme: const DividerThemeData(color: Color(0xFF333333), thickness: 1, space: 1),
         switchTheme: SwitchThemeData(
           thumbColor: WidgetStateProperty.resolveWith(
             (s) => s.contains(WidgetState.selected) ? _accent : Colors.grey,
@@ -71,8 +93,8 @@ class StudioScreen extends StatefulWidget {
 }
 
 class _StudioScreenState extends State<StudioScreen> {
-  final _url = TextEditingController(text: 'rtmp://');
   final _textOverlay = TextEditingController();
+  final _url = TextEditingController(text: 'rtmp://');
   String _status = 'idle';
   bool _screen = false;
   bool _record = true;
@@ -101,6 +123,8 @@ class _StudioScreenState extends State<StudioScreen> {
   int _countdownLeft = 0;
   String _recordPath = '';
   double _chromaSensitivity = 0.8;
+  int _startToken = 0;
+  final _level = ValueNotifier<int>(0);
   SharedPreferences? _prefs;
 
   @override
@@ -109,6 +133,10 @@ class _StudioScreenState extends State<StudioScreen> {
     _loadSettings();
     OpenObsStream.onStatus((status) {
       if (!mounted) return;
+      if (status.startsWith('level:')) {
+        _level.value = int.tryParse(status.substring(6).trim()) ?? 0;
+        return;
+      }
       setState(() {
         if (status.startsWith('stats:')) {
           final fps = RegExp(r'fps=(\d+)').firstMatch(status);
@@ -203,26 +231,40 @@ class _StudioScreenState extends State<StudioScreen> {
     _ticker?.cancel();
     _url.dispose();
     _textOverlay.dispose();
+    _level.dispose();
     super.dispose();
+  }
+
+  /// URL dianggap kosong bila belum ada host (mis. hanya "rtmp://").
+  String get _target {
+    final raw = _url.text.trim();
+    final uri = Uri.tryParse(raw);
+    return (uri != null && uri.host.isNotEmpty) ? raw : '';
   }
 
   Future<void> _start() async {
     if (_starting || _live) return;
-    final url = _url.text.trim();
+    final url = _target;
     if (url.isEmpty && !_record) {
       setState(() => _status = 'isi URL atau aktifkan rekam MP4');
       return;
     }
-    setState(() => _starting = true);
+    final token = ++_startToken;
+    setState(() {
+      _starting = true;
+      _recordPath = '';
+    });
     try {
       if (_countdown) {
         for (var i = 3; i > 0; i--) {
-          if (!mounted) return;
+          if (!mounted || token != _startToken) return;
           setState(() => _countdownLeft = i);
           await Future<void>.delayed(const Duration(seconds: 1));
         }
         if (mounted) setState(() => _countdownLeft = 0);
+        if (!mounted || token != _startToken) return;
       }
+      _overlayText = _textOverlay.text.trim();
       _saveSettings();
       final ok = _screen
           ? await OpenObsStream.startScreen(
@@ -271,8 +313,12 @@ class _StudioScreenState extends State<StudioScreen> {
   }
 
   Future<void> _stop() async {
+    _startToken++;
     try {
       await OpenObsStream.stop();
+    } on PlatformException catch (e) {
+      if (mounted) setState(() => _status = 'error: ${e.message}');
+    } finally {
       _ticker?.cancel();
       _ticker = null;
       SystemChrome.setPreferredOrientations(const []);
@@ -280,10 +326,10 @@ class _StudioScreenState extends State<StudioScreen> {
         setState(() {
           _live = false;
           _streamingSession = false;
+          _starting = false;
+          _countdownLeft = 0;
         });
       }
-    } on PlatformException catch (e) {
-      setState(() => _status = 'error: ${e.message}');
     }
   }
 
@@ -326,9 +372,17 @@ class _StudioScreenState extends State<StudioScreen> {
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(12),
-        child: Column(
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF232323), Color(0xFF141414)],
+          ),
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(12),
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
           // Preview + LIVE badge, OBS style.
@@ -356,14 +410,25 @@ class _StudioScreenState extends State<StudioScreen> {
                           ),
                         ),
                       ),
-              child: Container(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeOut,
                 decoration: BoxDecoration(
                   color: Colors.black,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: _live ? _liveRed : const Color(0xFF3A3A3A),
                     width: _live ? 2 : 1,
                   ),
+                  boxShadow: _live
+                      ? [
+                          BoxShadow(
+                            color: _liveRed.withAlpha(60),
+                            blurRadius: 18,
+                            spreadRadius: 1,
+                          ),
+                        ]
+                      : null,
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: Stack(
@@ -374,19 +439,27 @@ class _StudioScreenState extends State<StudioScreen> {
                       Positioned(
                         top: 8,
                         left: 8,
-                        child: _LiveBadge(
+        child: _LiveBadge(
                           text: _fmt(_liveFor),
                           label: _streamingSession ? 'LIVE' : 'REC',
                         ),
                       ),
                     if (_countdownLeft > 0)
                       Center(
-                        child: Text(
-                          '$_countdownLeft',
-                          style: const TextStyle(
-                            fontSize: 72,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 250),
+                          transitionBuilder: (child, anim) => ScaleTransition(
+                            scale: anim,
+                            child: FadeTransition(opacity: anim, child: child),
+                          ),
+                          child: Text(
+                            '$_countdownLeft',
+                            key: ValueKey(_countdownLeft),
+                            style: const TextStyle(
+                              fontSize: 72,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ),
@@ -460,6 +533,7 @@ class _StudioScreenState extends State<StudioScreen> {
                 TextField(
                   controller: _url,
                   keyboardType: TextInputType.url,
+                  onChanged: (_) => setState(() {}),
                   style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
                   decoration: InputDecoration(
                     hintText: 'rtmp://host/app/key',
@@ -668,6 +742,46 @@ class _StudioScreenState extends State<StudioScreen> {
                         width: 44,
                         child: Text('$_volume%', style: const TextStyle(fontSize: 12)),
                       ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Row(
+                    children: [
+                      Icon(
+                        _muted ? Icons.mic_off : Icons.graphic_eq,
+                        size: 16,
+                        color: Colors.white38,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: ValueListenableBuilder<int>(
+                          valueListenable: _level,
+                          builder: (context, level, _) => TweenAnimationBuilder<double>(
+                            tween: Tween<double>(begin: 0, end: level / 100),
+                            duration: const Duration(milliseconds: 140),
+                            curve: Curves.easeOut,
+                            builder: (context, value, _) => ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: LinearProgressIndicator(
+                                value: value.clamp(0.0, 1.0),
+                                minHeight: 6,
+                                backgroundColor: _panelHigh,
+                                valueColor: AlwaysStoppedAnimation(
+                                  value > 0.85
+                                      ? _liveRed
+                                      : value > 0.6
+                                          ? Colors.amber
+                                          : _accent,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Text('level', style: TextStyle(fontSize: 10, color: Colors.white38)),
                     ],
                   ),
                 ),

@@ -25,7 +25,6 @@ import com.pedro.encoder.input.gl.render.filters.`object`.ImageFilterRender
 import com.pedro.encoder.input.gl.render.filters.`object`.TextFilterRender
 import com.pedro.encoder.input.sources.video.Camera1Source
 import com.pedro.encoder.input.sources.video.Camera2Source
-import com.pedro.encoder.input.sources.audio.MicrophoneSource
 import com.pedro.encoder.input.sources.video.NoVideoSource
 import com.pedro.encoder.input.sources.video.ScreenSource
 import com.pedro.encoder.input.video.CameraHelper
@@ -83,7 +82,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private var chromaSensitivity = 0.8f
     private var pendingChroma: MethodChannel.Result? = null
     private var cameraSource: Camera2Source? = null
-    private var micSource: MicrophoneSource? = null
+    private var micSource: RmsAudioSource? = null
     private var internalSource: InternalAudioSource? = null
     private var internalAudio = false
     private var overlayCorner = "topRight"
@@ -98,6 +97,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private var lastStatsAt = 0L
     private var lastFps = 0
     private var currentRecordPath = ""
+    private var rmsLevel = 0.0f
 
     private val recordListener = object : RecordController.Listener {
         override fun onStatusChange(status: RecordController.Status) = notify("record: $status")
@@ -377,13 +377,24 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                     isStreaming = false
                     retriesLeft = 0
                     stopStats()
+                    rmsLevel = 0f
                     keepScreenOn(false)
                     stream?.let {
                         if (it.isRecording) it.stopRecord()
                         if (it.isStreaming) it.stopStream() else if (it.isOnPreview) it.stopPreview()
+                        it.release()
                     }
+                    stream = null
+                    prepared = false
+                    cameraSource = null
+                    micSource = null
+                    internalSource = null
+                    overlayFilter = null
+                    textFilter = null
+                    chromaFilter = null
                     if (screenActive) stopScreenProjection()
                     screenActive = false
+                    notify("stats: fps=0 dropped=0 level=0")
                     result.success(true)
                 } catch (e: Exception) {
                     result.error("STOP_FAILED", e.message, null)
@@ -460,7 +471,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 stream = null
             }
             val cam = Camera2Source(ctx).also { cameraSource = it }
-            val mic = MicrophoneSource().also { micSource = it }
+            val mic = RmsAudioSource { rmsLevel = it }.also { micSource = it }
             val s = GenericStream(ctx, checker, cam, mic).also { stream = it }
             if (!s.isStreaming) {
                 if (s.isOnPreview) s.stopPreview()
@@ -584,7 +595,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 if (internalAudio && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     InternalAudioSource(projection).also { internalSource = it }
                 } else {
-                    MicrophoneSource().also { micSource = it }
+                    RmsAudioSource { rmsLevel = it }.also { micSource = it }
                 },
             ).also { stream = it }
             val (w, h) = when (resolutionPreset) {
@@ -644,7 +655,8 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                     lastFps = (((sent - lastSentFrames) * 1000) / dt).toInt().coerceAtLeast(0)
                     lastSentFrames = sent
                     lastStatsAt = now
-                    notify("stats: fps=$lastFps dropped=$dropped")
+                    val level = if (audioMuted) 0 else (rmsLevel * 100).toInt().coerceIn(0, 100)
+                    notify("stats: fps=$lastFps dropped=$dropped level=$level")
                 } catch (_: Exception) {
                 }
                 statsHandler.postDelayed(this, 1000)
