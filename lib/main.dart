@@ -40,9 +40,6 @@ class OpenObsApp extends StatelessWidget {
         colorSchemeSeed: _accent,
         scaffoldBackgroundColor: _bg,
         splashFactory: InkSparkle.splashFactory,
-        pageTransitionsTheme: PageTransitionsTheme(
-          builders: {TargetPlatform.android: CupertinoPageTransitionsBuilder()},
-        ),
         appBarTheme: const AppBarTheme(
           backgroundColor: Color(0xFF151515),
           elevation: 0,
@@ -765,7 +762,7 @@ class _StudioScreenState extends State<StudioScreen> {
                             builder: (context, value, _) => ClipRRect(
                               borderRadius: BorderRadius.circular(4),
                               child: LinearProgressIndicator(
-                                value: value.clamp(0.0, 1.0),
+                                value: value.clamp(0.0, 1.0).toDouble(),
                                 minHeight: 6,
                                 backgroundColor: _panelHigh,
                                 valueColor: AlwaysStoppedAnimation(
