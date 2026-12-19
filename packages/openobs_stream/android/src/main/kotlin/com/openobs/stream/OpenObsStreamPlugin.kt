@@ -303,7 +303,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             "clearOverlay" -> {
                 overlayBitmap = null
                 try {
-                    stream?.getGlInterface()?.setFilter(null)
+                    overlayFilter?.let { stream?.getGlInterface()?.removeFilter(it) }
                 } catch (_: Exception) {
                 }
                 overlayFilter = null
