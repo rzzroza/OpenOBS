@@ -53,9 +53,9 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private var stream: GenericStream? = null
     private var preview: SurfaceView? = null
     private var prepared = false
-    private var pendingStart: Pair<String, MethodChannel.Result>? = null
+    private var pendingStart: Triple<String, Int, MethodChannel.Result>? = null
     private var mediaProjection: MediaProjection? = null
-    private var pendingScreen: Pair<String, MethodChannel.Result>? = null
+    private var pendingScreen: Triple<String, Int, MethodChannel.Result>? = null
     private var isStreaming = false
     private var screenActive = false
     private var resolutionPreset = 1 // 0: 480p, 1: 720p, 2: 1080p
@@ -69,6 +69,16 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private var pendingOverlay: MethodChannel.Result? = null
     private var cameraSource: Camera2Source? = null
     private var micSource: MicrophoneSource? = null
+    private var overlayCorner = "topRight"
+    private var overlayScale = 18
+    private var maxRetries = 3
+    private var retriesLeft = 0
+    private var lastUrl = ""
+    private val statsHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var statsRun: Runnable? = null
+    private var lastSentFrames = 0L
+    private var lastStatsAt = 0L
+    private var lastFps = 0
 
     private val recordListener = object : RecordController.Listener {
         override fun onStatusChange(status: RecordController.Status) = notify("record: $status")
@@ -88,9 +98,9 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 pendingStart?.let { pending ->
                     pendingStart = null
                     if (granted) {
-                        startStream(pending.first, pending.second)
+                        startStream(pending.first, pending.second, pending.third)
                     } else {
-                        pending.second.error(
+                        pending.third.error(
                             "PERMISSION_DENIED",
                             "Camera and microphone permission required",
                             null,
@@ -100,10 +110,10 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 }
                 pendingScreen?.let { pending ->
                     if (granted) {
-                        requestScreenProjection(pending.first, pending.second)
+                        requestScreenProjection(pending.first, pending.second, pending.third)
                     } else {
                         pendingScreen = null
-                        pending.second.error(
+                        pending.third.error(
                             "PERMISSION_DENIED",
                             "Microphone permission required",
                             null,
@@ -147,7 +157,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 val act = activity
                 if (resultCode != Activity.RESULT_OK || data == null || pending == null || act == null) {
                     pendingScreen = null
-                    pending?.second?.error("SCREEN_DENIED", "Screen capture permission denied", null)
+                    pending?.third?.error("SCREEN_DENIED", "Screen capture permission denied", null)
                     return true
                 }
                 ScreenCaptureService.onProjectionReady = { projection ->
@@ -155,7 +165,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                     activity?.runOnUiThread {
                         pendingScreen?.let { p ->
                             pendingScreen = null
-                            startScreenStream(projection, p.first, p.second)
+                            startScreenStream(projection, p.first, p.second, p.third)
                         }
                     }
                 }
@@ -216,12 +226,38 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
 
     private val checker = object : ConnectChecker {
         override fun onConnectionStarted(url: String) = notify("connecting")
-        override fun onConnectionSuccess() = notify("connected")
-        override fun onConnectionFailed(reason: String) = notify("failed: $reason")
-        override fun onDisconnect() = notify("disconnected")
+        override fun onConnectionSuccess() {
+            retriesLeft = maxRetries
+            notify("connected")
+        }
+        override fun onConnectionFailed(reason: String) {
+            notify("failed: $reason")
+            maybeReconnect(reason)
+        }
+        override fun onDisconnect() {
+            notify("disconnected")
+            maybeReconnect("disconnected")
+        }
         override fun onAuthError() = notify("auth error")
         override fun onAuthSuccess() = notify("auth success")
         override fun onNewBitrate(bitrate: Long) = notify("bitrate: ${bitrate / 1024} kbps")
+    }
+
+    /** Retries the last stream with a short delay while the user is still live. */
+    private fun maybeReconnect(reason: String) {
+        if (!isStreaming || retriesLeft <= 0 || lastUrl.isEmpty()) return
+        retriesLeft--
+        val attempt = maxRetries - retriesLeft
+        notify("reconnecting $attempt/$maxRetries")
+        statsHandler.postDelayed({
+            if (isStreaming) {
+                try {
+                    stream?.startStream(lastUrl)
+                } catch (e: Exception) {
+                    notify("reconnect failed: ${e.message}")
+                }
+            }
+        }, 2000)
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -231,14 +267,16 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 micFilters = call.argument<Boolean>("filters") ?: true
                 resolutionPreset = call.argument<Int>("resolution") ?: 1
                 videoBitrate = call.argument<Int>("bitrate") ?: (2500 * 1024)
-                start(call.argument<String>("url").orEmpty(), result)
+                val retries = call.argument<Int>("retries") ?: 3
+                start(call.argument<String>("url").orEmpty(), retries, result)
             }
             "startScreen" -> {
                 recordRequested = call.argument<Boolean>("record") ?: false
                 micFilters = call.argument<Boolean>("filters") ?: true
                 resolutionPreset = call.argument<Int>("resolution") ?: 1
                 videoBitrate = call.argument<Int>("bitrate") ?: (2500 * 1024)
-                startScreen(call.argument<String>("url").orEmpty(), result)
+                val retries = call.argument<Int>("retries") ?: 3
+                startScreen(call.argument<String>("url").orEmpty(), retries, result)
             }
             "flipCamera" -> flipCamera(result)
             "pickOverlay" -> pickOverlay(result)
@@ -252,14 +290,36 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 updateAudioMute()
                 result.success(true)
             }
+            "setOverlayPosition" -> {
+                overlayCorner = call.argument<String>("corner") ?: "topRight"
+                applyOverlay()
+                result.success(true)
+            }
+            "setOverlayScale" -> {
+                overlayScale = (call.argument<Int>("scale") ?: 18).coerceIn(5, 50)
+                applyOverlay()
+                result.success(true)
+            }
+            "clearOverlay" -> {
+                overlayBitmap = null
+                try {
+                    stream?.getGlInterface()?.setFilter(null)
+                } catch (_: Exception) {
+                }
+                overlayFilter = null
+                result.success(true)
+            }
             "stop" -> {
                 try {
+                    isStreaming = false
+                    retriesLeft = 0
+                    stopStats()
+                    keepScreenOn(false)
                     stream?.let {
                         if (it.isRecording) it.stopRecord()
                         if (it.isStreaming) it.stopStream()
                     }
-                    if (isStreaming && screenActive) stopScreenProjection()
-                    isStreaming = false
+                    if (screenActive) stopScreenProjection()
                     screenActive = false
                     result.success(true)
                 } catch (e: Exception) {
@@ -270,7 +330,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         }
     }
 
-    private fun start(url: String, result: MethodChannel.Result) {
+    private fun start(url: String, retries: Int, result: MethodChannel.Result) {
         if (!url.startsWith("rtmp://") && !url.startsWith("rtmps://")) {
             result.error("BAD_URL", "RTMP URL must start with rtmp:// or rtmps://", null)
             return
@@ -290,7 +350,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 result.error("PERMISSION_DENIED", "Activity not available", null)
                 return
             }
-            pendingStart = url to result
+            pendingStart = Triple(url, retries, result)
             ActivityCompat.requestPermissions(
                 act,
                 arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO),
@@ -298,10 +358,10 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             )
             return
         }
-        startStream(url, result)
+        startStream(url, retries, result)
     }
 
-    private fun startStream(url: String, result: MethodChannel.Result) {
+    private fun startStream(url: String, retries: Int, result: MethodChannel.Result) {
         val ctx = activity ?: appContext
         if (ctx == null) {
             result.error("NO_CONTEXT", "Plugin not attached", null)
@@ -358,6 +418,11 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 s.startStream(url)
                 isStreaming = true
                 screenActive = false
+                maxRetries = retries
+                retriesLeft = retries
+                lastUrl = url
+                startStats()
+                keepScreenOn(true)
                 if (recordRequested) startRecording(s, ctx)
             }
             result.success(true)
@@ -366,7 +431,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         }
     }
 
-    private fun startScreen(url: String, result: MethodChannel.Result) {
+    private fun startScreen(url: String, retries: Int, result: MethodChannel.Result) {
         if (!url.startsWith("rtmp://") && !url.startsWith("rtmps://")) {
             result.error("BAD_URL", "RTMP URL must start with rtmp:// or rtmps://", null)
             return
@@ -383,7 +448,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         if (ContextCompat.checkSelfPermission(act, Manifest.permission.RECORD_AUDIO) !=
             PackageManager.PERMISSION_GRANTED
         ) {
-            pendingScreen = url to result
+            pendingScreen = Triple(url, retries, result)
             ActivityCompat.requestPermissions(
                 act,
                 arrayOf(Manifest.permission.RECORD_AUDIO),
@@ -391,18 +456,18 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             )
             return
         }
-        requestScreenProjection(url, result)
+        requestScreenProjection(url, retries, result)
     }
 
     @RequiresApi(Build.VERSION_CODES.LOLLIPOP)
-    private fun requestScreenProjection(url: String, result: MethodChannel.Result) {
+    private fun requestScreenProjection(url: String, retries: Int, result: MethodChannel.Result) {
         val act = activity
         if (act == null) {
             result.error("NO_ACTIVITY", "Activity not available", null)
             return
         }
         if (mediaProjection != null) stopScreenProjection()
-        pendingScreen = url to result
+        pendingScreen = Triple(url, retries, result)
         val manager = act.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         act.startActivityForResult(manager.createScreenCaptureIntent(), SCREEN_REQUEST_CODE)
     }
@@ -411,6 +476,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private fun startScreenStream(
         projection: MediaProjection,
         url: String,
+        retries: Int,
         result: MethodChannel.Result,
     ) {
         val ctx = activity ?: appContext
@@ -449,11 +515,52 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             screenActive = true
             applyOverlay()
             s.startStream(url)
+            maxRetries = retries
+            retriesLeft = retries
+            lastUrl = url
+            startStats()
+            keepScreenOn(true)
             if (recordRequested) startRecording(s, ctx)
             result.success(true)
         } catch (e: Exception) {
             result.error("START_FAILED", e.message, null)
         }
+    }
+
+    private fun keepScreenOn(on: Boolean) {
+        activity?.runOnUiThread { activity?.window?.decorView?.keepScreenOn = on }
+    }
+
+    private fun startStats() {
+        stopStats()
+        lastSentFrames = 0
+        lastStatsAt = System.currentTimeMillis()
+        val run = object : Runnable {
+            override fun run() {
+                val s = stream
+                if (s == null || !isStreaming) return
+                try {
+                    val client = s.getStreamClient()
+                    val sent = client.getSentVideoFrames()
+                    val dropped = client.getDroppedVideoFrames()
+                    val now = System.currentTimeMillis()
+                    val dt = (now - lastStatsAt).coerceAtLeast(1)
+                    lastFps = (((sent - lastSentFrames) * 1000) / dt).toInt().coerceAtLeast(0)
+                    lastSentFrames = sent
+                    lastStatsAt = now
+                    notify("stats: fps=$lastFps dropped=$dropped")
+                } catch (_: Exception) {
+                }
+                statsHandler.postDelayed(this, 1000)
+            }
+        }
+        statsRun = run
+        statsHandler.postDelayed(run, 1000)
+    }
+
+    private fun stopStats() {
+        statsRun?.let { statsHandler.removeCallbacks(it) }
+        statsRun = null
     }
 
     private fun updateAudioVolume() {
@@ -533,8 +640,14 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         try {
             val filter = ImageFilterRender()
             filter.setImage(bmp)
-            filter.setScale(18f, 18f)
-            filter.setPosition(TranslateTo.TOP_RIGHT)
+            filter.setScale(overlayScale.toFloat(), overlayScale.toFloat())
+            val corner = when (overlayCorner) {
+                "topLeft" -> TranslateTo.TOP_LEFT
+                "bottomLeft" -> TranslateTo.BOTTOM_LEFT
+                "bottomRight" -> TranslateTo.BOTTOM_RIGHT
+                else -> TranslateTo.TOP_RIGHT
+            }
+            filter.setPosition(corner)
             s.getGlInterface().setFilter(filter)
             overlayFilter = filter
         } catch (e: Exception) {

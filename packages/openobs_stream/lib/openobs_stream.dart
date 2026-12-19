@@ -36,6 +36,7 @@ class OpenObsStream {
     bool filters = true,
     int resolution = 1,
     int bitrate = 2500 * 1024,
+    int retries = 3,
   }) async {
     final ok = await _channel.invokeMethod<bool>('start', {
       'url': url,
@@ -43,6 +44,7 @@ class OpenObsStream {
       'filters': filters,
       'resolution': resolution,
       'bitrate': bitrate,
+      'retries': retries,
     });
     return ok ?? false;
   }
@@ -55,6 +57,7 @@ class OpenObsStream {
     bool filters = true,
     int resolution = 1,
     int bitrate = 2500 * 1024,
+    int retries = 3,
   }) async {
     final ok = await _channel.invokeMethod<bool>('startScreen', {
       'url': url,
@@ -62,6 +65,7 @@ class OpenObsStream {
       'filters': filters,
       'resolution': resolution,
       'bitrate': bitrate,
+      'retries': retries,
     });
     return ok ?? false;
   }
@@ -76,6 +80,21 @@ class OpenObsStream {
   /// Opens the image picker and uses the chosen image as a logo overlay.
   static Future<bool> pickOverlay() async {
     final ok = await _channel.invokeMethod<bool>('pickOverlay');
+    return ok ?? false;
+  }
+
+  static Future<bool> setOverlayPosition(String corner) async {
+    final ok = await _channel.invokeMethod<bool>('setOverlayPosition', {'corner': corner});
+    return ok ?? false;
+  }
+
+  static Future<bool> setOverlayScale(int scale) async {
+    final ok = await _channel.invokeMethod<bool>('setOverlayScale', {'scale': scale});
+    return ok ?? false;
+  }
+
+  static Future<bool> clearOverlay() async {
+    final ok = await _channel.invokeMethod<bool>('clearOverlay');
     return ok ?? false;
   }
 

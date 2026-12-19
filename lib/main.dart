@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show FontFeature;
 
@@ -5,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:openobs_stream/openobs_stream.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'guide_screen.dart';
 
@@ -79,26 +81,85 @@ class _StudioScreenState extends State<StudioScreen> {
   QualityPreset _quality = QualityPreset.all[1];
   int _volume = 100;
   bool _muted = false;
+  Duration _liveFor = Duration.zero;
+  Timer? _ticker;
+  int _fps = 0;
+  int _dropped = 0;
+  String _corner = 'topRight';
+  int _overlayScale = 18;
+  SharedPreferences? _prefs;
 
   @override
   void initState() {
     super.initState();
+    _loadSettings();
     OpenObsStream.onStatus((status) {
       if (!mounted) return;
       setState(() {
-        if (status.startsWith('bitrate:') || status.startsWith('record')) {
+        if (status.startsWith('stats:')) {
+          final fps = RegExp(r'fps=(\d+)').firstMatch(status);
+          final dropped = RegExp(r'dropped=(\d+)').firstMatch(status);
+          _fps = int.tryParse(fps?.group(1) ?? '') ?? 0;
+          _dropped = int.tryParse(dropped?.group(1) ?? '') ?? 0;
+        } else if (status.startsWith('bitrate:') || status.startsWith('record')) {
           _stats = status;
         } else {
           _status = status;
           if (status == 'connected') _live = true;
-          if (status == 'disconnected' || status.startsWith('failed')) _live = false;
         }
       });
     });
   }
 
+  Future<void> _loadSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _prefs = prefs;
+      _url.text = prefs.getString('url') ?? _url.text;
+      _quality = QualityPreset.all[(prefs.getInt('quality') ?? 1).clamp(0, QualityPreset.all.length - 1)];
+      _filters = prefs.getBool('filters') ?? _filters;
+      _record = prefs.getBool('record') ?? _record;
+      _screen = prefs.getBool('screen') ?? _screen;
+      _volume = prefs.getInt('volume') ?? _volume;
+      _muted = prefs.getBool('muted') ?? _muted;
+      _corner = prefs.getString('corner') ?? _corner;
+      _overlayScale = prefs.getInt('overlayScale') ?? _overlayScale;
+    });
+  }
+
+  void _saveSettings() {
+    final prefs = _prefs;
+    if (prefs == null) return;
+    prefs.setString('url', _url.text.trim());
+    prefs.setInt('quality', _quality.index);
+    prefs.setBool('filters', _filters);
+    prefs.setBool('record', _record);
+    prefs.setBool('screen', _screen);
+    prefs.setInt('volume', _volume);
+    prefs.setBool('muted', _muted);
+    prefs.setString('corner', _corner);
+    prefs.setInt('overlayScale', _overlayScale);
+  }
+
+  void _startTicker() {
+    _ticker?.cancel();
+    _liveFor = Duration.zero;
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _liveFor += const Duration(seconds: 1));
+    });
+  }
+
+  static String _fmt(Duration d) {
+    final h = d.inHours;
+    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return h > 0 ? '$h:$m:$s' : '$m:$s';
+  }
+
   @override
   void dispose() {
+    _ticker?.cancel();
     _url.dispose();
     super.dispose();
   }
@@ -106,22 +167,27 @@ class _StudioScreenState extends State<StudioScreen> {
   Future<void> _start() async {
     try {
       final url = _url.text.trim();
-      if (_screen) {
-        await OpenObsStream.startScreen(
-          url,
-          record: _record,
-          filters: _filters,
-          resolution: _quality.index,
-          bitrate: _quality.bitrate,
-        );
-      } else {
-        await OpenObsStream.start(
-          url,
-          record: _record,
-          filters: _filters,
-          resolution: _quality.index,
-          bitrate: _quality.bitrate,
-        );
+      _saveSettings();
+      final ok = _screen
+          ? await OpenObsStream.startScreen(
+              url,
+              record: _record,
+              filters: _filters,
+              resolution: _quality.index,
+              bitrate: _quality.bitrate,
+            )
+          : await OpenObsStream.start(
+              url,
+              record: _record,
+              filters: _filters,
+              resolution: _quality.index,
+              bitrate: _quality.bitrate,
+            );
+      if (ok && mounted) {
+        setState(() => _live = true);
+        _startTicker();
+        OpenObsStream.setAudioVolume(_volume);
+        OpenObsStream.setAudioMute(_muted);
       }
     } on PlatformException catch (e) {
       setState(() => _status = 'error: ${e.message}');
@@ -131,6 +197,8 @@ class _StudioScreenState extends State<StudioScreen> {
   Future<void> _stop() async {
     try {
       await OpenObsStream.stop();
+      _ticker?.cancel();
+      _ticker = null;
       if (mounted) setState(() => _live = false);
     } on PlatformException catch (e) {
       setState(() => _status = 'error: ${e.message}');
@@ -184,27 +252,50 @@ class _StudioScreenState extends State<StudioScreen> {
           // Preview + LIVE badge, OBS style.
           AspectRatio(
             aspectRatio: 16 / 9,
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.black,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: _live ? _liveRed : const Color(0xFF3A3A3A),
-                  width: _live ? 2 : 1,
+            child: GestureDetector(
+              onTap: _screen
+                  ? null
+                  : () => showDialog<void>(
+                        context: context,
+                        builder: (dialogContext) => Dialog.fullscreen(
+                          backgroundColor: Colors.black,
+                          child: Stack(
+                            children: [
+                              Center(child: AspectRatio(aspectRatio: 16 / 9, child: _preview)),
+                              Positioned(
+                                top: 8,
+                                right: 8,
+                                child: IconButton(
+                                  icon: const Icon(Icons.close, color: Colors.white),
+                                  onPressed: () => Navigator.of(dialogContext).pop(),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.black,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: _live ? _liveRed : const Color(0xFF3A3A3A),
+                    width: _live ? 2 : 1,
+                  ),
                 ),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  _preview,
-                  if (_live)
-                    const Positioned(
-                      top: 8,
-                      left: 8,
-                      child: _LiveBadge(),
-                    ),
-                ],
+                clipBehavior: Clip.antiAlias,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _preview,
+                    if (_live)
+                      Positioned(
+                        top: 8,
+                        left: 8,
+                        child: _LiveBadge(text: _fmt(_liveFor)),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -243,6 +334,17 @@ class _StudioScreenState extends State<StudioScreen> {
                       fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
+                if (_live) ...[
+                  const SizedBox(width: 8),
+                  Text(
+                    '${_fps}fps ${_dropped}d',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Colors.white54,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -294,27 +396,36 @@ class _StudioScreenState extends State<StudioScreen> {
                   title: const Text('Rekam layar (bukan kamera)', style: TextStyle(fontSize: 14)),
                   subtitle: const Text('Butuh izin berbagi layar dari Android', style: TextStyle(fontSize: 11)),
                   value: _screen,
-                  onChanged: (v) => setState(() => _screen = v),
+                  onChanged: (v) => setState(() {
+                    _screen = v;
+                    _saveSettings();
+                  }),
                 ),
                 SwitchListTile(
                   dense: true,
                   title: const Text('Rekam juga ke MP4', style: TextStyle(fontSize: 14)),
                   subtitle: const Text('File disimpan di folder app (Android/data)', style: TextStyle(fontSize: 11)),
                   value: _record,
-                  onChanged: (v) => setState(() => _record = v),
+                  onChanged: (v) => setState(() {
+                    _record = v;
+                    _saveSettings();
+                  }),
                 ),
                 SwitchListTile(
                   dense: true,
                   title: const Text('Filter mic', style: TextStyle(fontSize: 14)),
                   subtitle: const Text('Peredam noise + echo cancel', style: TextStyle(fontSize: 11)),
                   value: _filters,
-                  onChanged: (v) => setState(() => _filters = v),
+                  onChanged: (v) => setState(() {
+                    _filters = v;
+                    _saveSettings();
+                  }),
                 ),
                 ListTile(
                   dense: true,
                   title: const Text('Kualitas video', style: TextStyle(fontSize: 14)),
                   subtitle: Text(
-                    '${_quality.label} · ${(_quality.bitrate / 1024).round()} kbps',
+                    '${_quality.label} · ${(_quality.bitrate / 1024).round()} kbps · butuh upload ≥ ${(_quality.bitrate / 1024 / 1024 * 1.5).toStringAsFixed(1)} Mbps',
                     style: const TextStyle(fontSize: 11),
                   ),
                   trailing: DropdownButton<QualityPreset>(
@@ -325,7 +436,10 @@ class _StudioScreenState extends State<StudioScreen> {
                         DropdownMenuItem(value: q, child: Text(q.label)),
                     ],
                     onChanged: (q) {
-                      if (q != null) setState(() => _quality = q);
+                      if (q != null) {
+                        setState(() => _quality = q);
+                        _saveSettings();
+                      }
                     },
                   ),
                 ),
@@ -340,6 +454,7 @@ class _StudioScreenState extends State<StudioScreen> {
                         onPressed: () {
                           setState(() => _muted = !_muted);
                           OpenObsStream.setAudioMute(_muted);
+                          _saveSettings();
                         },
                       ),
                       Expanded(
@@ -351,12 +466,60 @@ class _StudioScreenState extends State<StudioScreen> {
                           onChanged: (v) {
                             setState(() => _volume = v.round());
                             OpenObsStream.setAudioVolume(_volume);
+                            _saveSettings();
                           },
                         ),
                       ),
                       SizedBox(
                         width: 44,
                         child: Text('$_volume%', style: const TextStyle(fontSize: 12)),
+                      ),
+                    ],
+                  ),
+                ),
+                ListTile(
+                  dense: true,
+                  title: const Text('Posisi logo', style: TextStyle(fontSize: 14)),
+                  trailing: DropdownButton<String>(
+                    value: _corner,
+                    underline: const SizedBox.shrink(),
+                    items: const [
+                      DropdownMenuItem(value: 'topLeft', child: Text('Kiri atas')),
+                      DropdownMenuItem(value: 'topRight', child: Text('Kanan atas')),
+                      DropdownMenuItem(value: 'bottomLeft', child: Text('Kiri bawah')),
+                      DropdownMenuItem(value: 'bottomRight', child: Text('Kanan bawah')),
+                    ],
+                    onChanged: (c) {
+                      if (c != null) {
+                        setState(() => _corner = c);
+                        OpenObsStream.setOverlayPosition(c);
+                        _saveSettings();
+                      }
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      const Text('Ukuran logo', style: TextStyle(fontSize: 13)),
+                      Expanded(
+                        child: Slider(
+                          value: _overlayScale.toDouble(),
+                          min: 5,
+                          max: 50,
+                          divisions: 9,
+                          onChanged: (v) {
+                            setState(() => _overlayScale = v.round());
+                            OpenObsStream.setOverlayScale(_overlayScale);
+                            _saveSettings();
+                          },
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Hapus logo',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () => OpenObsStream.clearOverlay(),
                       ),
                     ],
                   ),
@@ -454,7 +617,9 @@ class _SectionTitle extends StatelessWidget {
 }
 
 class _LiveBadge extends StatelessWidget {
-  const _LiveBadge();
+  const _LiveBadge({required this.text});
+
+  final String text;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -463,14 +628,29 @@ class _LiveBadge extends StatelessWidget {
           color: _liveRed,
           borderRadius: BorderRadius.circular(4),
         ),
-        child: const Text(
-          'LIVE',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 10,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1,
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'LIVE',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              text,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
         ),
       );
 }
