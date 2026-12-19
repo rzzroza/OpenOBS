@@ -1,11 +1,14 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openobs_mobile/main.dart';
 
 void main() {
-  testWidgets('studio screen shows app title', (tester) async {
+  testWidgets('studio screen shows controls', (tester) async {
     await tester.pumpWidget(const OpenObsApp());
 
     expect(find.text('OpenOBS Mobile'), findsOneWidget);
-    expect(find.text('Studio belum terhubung ke core'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('Start'), findsOneWidget);
+    expect(find.text('Stop'), findsOneWidget);
   });
 }

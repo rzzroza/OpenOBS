@@ -9,6 +9,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  openobs_stream:
+    path: packages/openobs_stream
+  permission_handler: ^13.1.1
 
 dev_dependencies:
   flutter_test:

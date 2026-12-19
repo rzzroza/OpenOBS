@@ -26,8 +26,8 @@ jobs:
         with:
           channel: stable
           cache: true
-      # android/ sengaja di-generate dari Flutter yang terpasang di CI
-      # supaya versi Gradle/AGP selalu cocok; nanti di-commit saat plugin native ditulis.
+      # android/ di-generate CI supaya versi Gradle/AGP selalu cocok dengan
+      # Flutter yang terpasang; kode native kita ada di packages/openobs_stream.
       - name: Generate Android host project
         run: flutter create --org com.openobs --project-name openobs_mobile --platforms=android .
       - run: flutter pub get
