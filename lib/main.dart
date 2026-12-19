@@ -76,6 +76,9 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _filters = true;
   String _stats = '';
   bool _live = false;
+  QualityPreset _quality = QualityPreset.all[1];
+  int _volume = 100;
+  bool _muted = false;
 
   @override
   void initState() {
@@ -104,9 +107,21 @@ class _StudioScreenState extends State<StudioScreen> {
     try {
       final url = _url.text.trim();
       if (_screen) {
-        await OpenObsStream.startScreen(url, record: _record, filters: _filters);
+        await OpenObsStream.startScreen(
+          url,
+          record: _record,
+          filters: _filters,
+          resolution: _quality.index,
+          bitrate: _quality.bitrate,
+        );
       } else {
-        await OpenObsStream.start(url, record: _record, filters: _filters);
+        await OpenObsStream.start(
+          url,
+          record: _record,
+          filters: _filters,
+          resolution: _quality.index,
+          bitrate: _quality.bitrate,
+        );
       }
     } on PlatformException catch (e) {
       setState(() => _status = 'error: ${e.message}');
@@ -294,6 +309,57 @@ class _StudioScreenState extends State<StudioScreen> {
                   subtitle: const Text('Peredam noise + echo cancel', style: TextStyle(fontSize: 11)),
                   value: _filters,
                   onChanged: (v) => setState(() => _filters = v),
+                ),
+                ListTile(
+                  dense: true,
+                  title: const Text('Kualitas video', style: TextStyle(fontSize: 14)),
+                  subtitle: Text(
+                    '${_quality.label} · ${(_quality.bitrate / 1024).round()} kbps',
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                  trailing: DropdownButton<QualityPreset>(
+                    value: _quality,
+                    underline: const SizedBox.shrink(),
+                    items: [
+                      for (final q in QualityPreset.all)
+                        DropdownMenuItem(value: q, child: Text(q.label)),
+                    ],
+                    onChanged: (q) {
+                      if (q != null) setState(() => _quality = q);
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        icon: Icon(_muted ? Icons.mic_off : Icons.mic),
+                        color: _muted ? _liveRed : null,
+                        tooltip: 'Mute mic',
+                        onPressed: () {
+                          setState(() => _muted = !_muted);
+                          OpenObsStream.setAudioMute(_muted);
+                        },
+                      ),
+                      Expanded(
+                        child: Slider(
+                          value: _volume.toDouble(),
+                          min: 0,
+                          max: 100,
+                          divisions: 20,
+                          onChanged: (v) {
+                            setState(() => _volume = v.round());
+                            OpenObsStream.setAudioVolume(_volume);
+                          },
+                        ),
+                      ),
+                      SizedBox(
+                        width: 44,
+                        child: Text('$_volume%', style: const TextStyle(fontSize: 12)),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),

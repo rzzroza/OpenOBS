@@ -58,12 +58,17 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private var pendingScreen: Pair<String, MethodChannel.Result>? = null
     private var isStreaming = false
     private var screenActive = false
+    private var resolutionPreset = 1 // 0: 480p, 1: 720p, 2: 1080p
     private var recordRequested = false
+    private var videoBitrate = 2500 * 1024
+    private var audioVolume = 100 // percent
+    private var audioMuted = false
     private var micFilters = true
     private var overlayBitmap: Bitmap? = null
     private var overlayFilter: ImageFilterRender? = null
     private var pendingOverlay: MethodChannel.Result? = null
     private var cameraSource: Camera2Source? = null
+    private var micSource: MicrophoneSource? = null
 
     private val recordListener = object : RecordController.Listener {
         override fun onStatusChange(status: RecordController.Status) = notify("record: $status")
@@ -224,15 +229,29 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             "start" -> {
                 recordRequested = call.argument<Boolean>("record") ?: false
                 micFilters = call.argument<Boolean>("filters") ?: true
+                resolutionPreset = call.argument<Int>("resolution") ?: 1
+                videoBitrate = call.argument<Int>("bitrate") ?: (2500 * 1024)
                 start(call.argument<String>("url").orEmpty(), result)
             }
             "startScreen" -> {
                 recordRequested = call.argument<Boolean>("record") ?: false
                 micFilters = call.argument<Boolean>("filters") ?: true
+                resolutionPreset = call.argument<Int>("resolution") ?: 1
+                videoBitrate = call.argument<Int>("bitrate") ?: (2500 * 1024)
                 startScreen(call.argument<String>("url").orEmpty(), result)
             }
             "flipCamera" -> flipCamera(result)
             "pickOverlay" -> pickOverlay(result)
+            "setAudioVolume" -> {
+                audioVolume = call.argument<Int>("volume") ?: 100
+                updateAudioVolume()
+                result.success(true)
+            }
+            "setAudioMute" -> {
+                audioMuted = call.argument<Boolean>("muted") ?: false
+                updateAudioMute()
+                result.success(true)
+            }
             "stop" -> {
                 try {
                     stream?.let {
@@ -309,17 +328,25 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 stream = null
             }
             val cam = Camera2Source(ctx).also { cameraSource = it }
-            val s = GenericStream(ctx, checker, cam, MicrophoneSource()).also { stream = it }
+            val mic = MicrophoneSource().also { micSource = it }
+            val s = GenericStream(ctx, checker, cam, mic).also { stream = it }
             if (!s.isStreaming) {
                 if (s.isOnPreview) s.stopPreview()
                 val rotation = CameraHelper.getCameraOrientation(ctx)
-                val video = s.prepareVideo(1280, 720, 2500 * 1024, 30, 2, rotation)
+                val (w, h) = when (resolutionPreset) {
+                    0 -> 854 to 480
+                    2 -> 1920 to 1080
+                    else -> 1280 to 720
+                }
+                val video = s.prepareVideo(w, h, videoBitrate, 30, 2, rotation)
                 val audio = s.prepareAudio(44100, true, 128 * 1024, echoCanceler = micFilters, noiseSuppressor = micFilters)
                 if (!video || !audio) {
                     result.error("PREPARE_FAILED", "Encoder rejected 720p30 settings", null)
                     return
                 }
                 prepared = true
+                updateAudioVolume()
+                updateAudioMute()
                 preview?.let { view ->
                     try {
                         s.startPreview(view)
@@ -400,10 +427,13 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             }
             stream = null
             prepared = false
-            val s = GenericStream(ctx, checker).also { stream = it }
-            // Prepare with a permission-free source, then swap in the projection.
-            s.changeVideoSource(NoVideoSource())
-            val video = s.prepareVideo(720, 1280, 2500 * 1024, 30)
+            val s = GenericStream(ctx, checker, NoVideoSource(), MicrophoneSource().also { micSource = it }).also { stream = it }
+            val (w, h) = when (resolutionPreset) {
+                0 -> 480 to 854
+                2 -> 1080 to 1920
+                else -> 720 to 1280
+            }
+            val video = s.prepareVideo(w, h, videoBitrate, 30)
             val audio = s.prepareAudio(44100, true, 128 * 1024, echoCanceler = micFilters, noiseSuppressor = micFilters)
             if (!video || !audio) {
                 result.error("PREPARE_FAILED", "Encoder rejected 720x1280 settings", null)
@@ -413,6 +443,8 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             // MediaProjection only emits frames when the screen changes.
             s.getGlInterface().setForceRender(true, 15)
             prepared = true
+            updateAudioVolume()
+            updateAudioMute()
             isStreaming = true
             screenActive = true
             applyOverlay()
@@ -421,6 +453,19 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             result.success(true)
         } catch (e: Exception) {
             result.error("START_FAILED", e.message, null)
+        }
+    }
+
+    private fun updateAudioVolume() {
+        micSource?.microphoneVolume = (audioVolume.coerceIn(0, 100) / 100f)
+    }
+
+    private fun updateAudioMute() {
+        val mic = micSource ?: return
+        try {
+            if (audioMuted) mic.mute() else mic.unMute()
+        } catch (e: Exception) {
+            notify("audio error: ${e.message}")
         }
     }
 

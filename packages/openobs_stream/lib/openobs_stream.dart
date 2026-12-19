@@ -1,6 +1,21 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+/// Video quality presets: index 0 = 480p, 1 = 720p, 2 = 1080p.
+class QualityPreset {
+  const QualityPreset(this.index, this.label, this.bitrate);
+
+  final int index;
+  final String label;
+  final int bitrate;
+
+  static const all = [
+    QualityPreset(0, '480p', 1200 * 1024),
+    QualityPreset(1, '720p', 2500 * 1024),
+    QualityPreset(2, '1080p', 4500 * 1024),
+  ];
+}
+
 /// Control channel for the native RTMP stream (camera + mic).
 class OpenObsStream {
   static const previewViewType = 'com.openobs.stream/preview';
@@ -19,11 +34,15 @@ class OpenObsStream {
     String url, {
     bool record = false,
     bool filters = true,
+    int resolution = 1,
+    int bitrate = 2500 * 1024,
   }) async {
     final ok = await _channel.invokeMethod<bool>('start', {
       'url': url,
       'record': record,
       'filters': filters,
+      'resolution': resolution,
+      'bitrate': bitrate,
     });
     return ok ?? false;
   }
@@ -34,11 +53,15 @@ class OpenObsStream {
     String url, {
     bool record = false,
     bool filters = true,
+    int resolution = 1,
+    int bitrate = 2500 * 1024,
   }) async {
     final ok = await _channel.invokeMethod<bool>('startScreen', {
       'url': url,
       'record': record,
       'filters': filters,
+      'resolution': resolution,
+      'bitrate': bitrate,
     });
     return ok ?? false;
   }
@@ -53,6 +76,20 @@ class OpenObsStream {
   /// Opens the image picker and uses the chosen image as a logo overlay.
   static Future<bool> pickOverlay() async {
     final ok = await _channel.invokeMethod<bool>('pickOverlay');
+    return ok ?? false;
+  }
+
+  /// Microphone volume, 0-100. Applies live.
+  static Future<bool> setAudioVolume(int volume) async {
+    final ok = await _channel.invokeMethod<bool>('setAudioVolume', {
+      'volume': volume.clamp(0, 100),
+    });
+    return ok ?? false;
+  }
+
+  /// Mutes or unmutes the microphone. Applies live.
+  static Future<bool> setAudioMute(bool muted) async {
+    final ok = await _channel.invokeMethod<bool>('setAudioMute', {'muted': muted});
     return ok ?? false;
   }
 
