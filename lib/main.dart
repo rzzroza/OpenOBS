@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:openobs_stream/openobs_stream.dart';
 
+import 'guide_screen.dart';
+
 void main() => runApp(const OpenObsApp());
 
 class OpenObsApp extends StatelessWidget {
@@ -68,7 +70,18 @@ class _StudioScreenState extends State<StudioScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('OpenOBS Mobile')),
+      appBar: AppBar(
+        title: const Text('OpenOBS Mobile'),
+        actions: [
+          IconButton(
+            tooltip: 'Panduan RTMP',
+            icon: const Icon(Icons.help_outline),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const GuideScreen()),
+            ),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           Expanded(child: _preview),
