@@ -88,7 +88,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         }
 
     private val activityResultListener =
-        object : ActivityPluginBinding.OnActivityResultListener {
+        object : PluginRegistry.ActivityResultListener {
             @RequiresApi(Build.VERSION_CODES.LOLLIPOP)
             override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
                 if (requestCode != SCREEN_REQUEST_CODE) return false
