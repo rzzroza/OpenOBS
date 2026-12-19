@@ -27,6 +27,29 @@ pub fn pick_h264_encoder(available: &[&str]) -> Option<&'static str> {
     None
 }
 
+pub struct Layer {
+    pub z: u32,
+    pub x: i32,
+    pub y: i32,
+}
+
+pub fn compositor_layers(layers: &[Layer]) -> String {
+    let mut order: Vec<usize> = (0..layers.len()).collect();
+    order.sort_by_key(|&i| layers[i].z);
+    let pads: Vec<String> = order
+        .iter()
+        .enumerate()
+        .map(|(pad, &i)| {
+            let l = &layers[i];
+            format!(
+                "sink_{pad}::xpos={} sink_{pad}::ypos={} sink_{pad}::zorder={pad}",
+                l.x, l.y
+            )
+        })
+        .collect();
+    format!("compositor name=mix {}", pads.join(" "))
+}
+
 pub struct Channel {
     pub name: &'static str,
     pub volume: f32,
