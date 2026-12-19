@@ -909,7 +909,7 @@ class _StudioScreenState extends State<StudioScreen> {
                 child: FilledButton.icon(
                   onPressed: _starting ? null : _start,
                   icon: Icon(Icons.fiber_manual_record, size: 16, color: _liveRed),
-                  label: Text(_url.text.trim().isEmpty ? 'Rekam' : 'Start'),
+                  label: Text(_target.isEmpty ? 'Rekam' : 'Start'),
                   style: FilledButton.styleFrom(
                     backgroundColor: _panelHigh,
                     foregroundColor: Colors.white,
