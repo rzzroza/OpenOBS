@@ -9,8 +9,8 @@ void main() {
     await tester.pumpWidget(const OpenObsApp());
     await tester.pump();
 
-    expect(find.text('OpenOBS Mobile'), findsOneWidget);
-    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('Open OBS'), findsOneWidget);
+    expect(find.byType(TextField), findsNWidgets(2));
     expect(find.text('Rekam layar (bukan kamera)'), findsOneWidget);
     expect(find.text('Rekam juga ke MP4'), findsOneWidget);
     expect(find.text('Filter mic'), findsOneWidget);

@@ -1,4 +1,4 @@
-# M0 Spike Setup — OpenOBS Mobile
+# M0 Spike Setup — Open OBS
 
 Panduan menjalankan gate M0 di mesin dev + device fisik: kamera → H.264 hardware →
 RTMP live, lalu ukur tiga angka gate. **M0 harus lolos sebelum M1 dikerjakan.**

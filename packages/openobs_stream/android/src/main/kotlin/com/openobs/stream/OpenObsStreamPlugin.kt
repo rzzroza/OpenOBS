@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
@@ -17,7 +18,11 @@ import androidx.annotation.RequiresApi
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.pedro.common.ConnectChecker
+import com.pedro.common.VideoCodec
+import com.pedro.encoder.input.gl.render.filters.BaseFilterRender
+import com.pedro.encoder.input.gl.render.filters.ChromaFilterRender
 import com.pedro.encoder.input.gl.render.filters.`object`.ImageFilterRender
+import com.pedro.encoder.input.gl.render.filters.`object`.TextFilterRender
 import com.pedro.encoder.input.sources.video.Camera1Source
 import com.pedro.encoder.input.sources.video.Camera2Source
 import com.pedro.encoder.input.sources.audio.MicrophoneSource
@@ -37,6 +42,9 @@ import io.flutter.plugin.common.StandardMessageCodec
 import io.flutter.plugin.platform.PlatformView
 import io.flutter.plugin.platform.PlatformViewFactory
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** Camera + mic RTMP stream for the M0 spike, using RootEncoder. */
 class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware {
@@ -44,6 +52,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         const val REQUEST_CODE = 4101
         const val SCREEN_REQUEST_CODE = 4102
         const val OVERLAY_REQUEST_CODE = 4103
+        const val CHROMA_REQUEST_CODE = 4104
     }
 
     private lateinit var channel: MethodChannel
@@ -66,11 +75,20 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private var micFilters = true
     private var overlayBitmap: Bitmap? = null
     private var overlayFilter: ImageFilterRender? = null
+    private var textFilter: TextFilterRender? = null
+    private var overlayText = ""
     private var pendingOverlay: MethodChannel.Result? = null
+    private var chromaFilter: ChromaFilterRender? = null
+    private var chromaBitmap: Bitmap? = null
+    private var chromaSensitivity = 0.8f
+    private var pendingChroma: MethodChannel.Result? = null
     private var cameraSource: Camera2Source? = null
     private var micSource: MicrophoneSource? = null
+    private var internalSource: InternalAudioSource? = null
+    private var internalAudio = false
     private var overlayCorner = "topRight"
     private var overlayScale = 18
+    private var useHevc = false
     private var maxRetries = 3
     private var retriesLeft = 0
     private var lastUrl = ""
@@ -79,6 +97,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private var lastSentFrames = 0L
     private var lastStatsAt = 0L
     private var lastFps = 0
+    private var currentRecordPath = ""
 
     private val recordListener = object : RecordController.Listener {
         override fun onStatusChange(status: RecordController.Status) = notify("record: $status")
@@ -149,6 +168,30 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                         }
                     } catch (e: Exception) {
                         pending?.error("OVERLAY_FAILED", e.message, null)
+                    }
+                    return true
+                }
+                if (requestCode == CHROMA_REQUEST_CODE) {
+                    val pending = pendingChroma
+                    pendingChroma = null
+                    val uri = data?.data
+                    val act = activity
+                    if (resultCode != Activity.RESULT_OK || uri == null || act == null) {
+                        pending?.success(false)
+                        return true
+                    }
+                    try {
+                        val bmp = act.contentResolver.openInputStream(uri)
+                            ?.use { BitmapFactory.decodeStream(it) }
+                        if (bmp == null) {
+                            pending?.success(false)
+                        } else {
+                            chromaBitmap = downscale(bmp)
+                            applyOverlay()
+                            pending?.success(true)
+                        }
+                    } catch (e: Exception) {
+                        pending?.error("CHROMA_FAILED", e.message, null)
                     }
                     return true
                 }
@@ -267,6 +310,8 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 micFilters = call.argument<Boolean>("filters") ?: true
                 resolutionPreset = call.argument<Int>("resolution") ?: 1
                 videoBitrate = call.argument<Int>("bitrate") ?: (2500 * 1024)
+                useHevc = call.argument<Boolean>("hevc") ?: false
+                internalAudio = call.argument<Boolean>("internalAudio") ?: false
                 val retries = call.argument<Int>("retries") ?: 3
                 start(call.argument<String>("url").orEmpty(), retries, result)
             }
@@ -275,11 +320,25 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 micFilters = call.argument<Boolean>("filters") ?: true
                 resolutionPreset = call.argument<Int>("resolution") ?: 1
                 videoBitrate = call.argument<Int>("bitrate") ?: (2500 * 1024)
+                useHevc = call.argument<Boolean>("hevc") ?: false
+                internalAudio = call.argument<Boolean>("internalAudio") ?: false
                 val retries = call.argument<Int>("retries") ?: 3
                 startScreen(call.argument<String>("url").orEmpty(), retries, result)
             }
             "flipCamera" -> flipCamera(result)
             "pickOverlay" -> pickOverlay(result)
+            "setMirror" -> {
+                val mirror = call.argument<Boolean>("mirror") ?: false
+                try {
+                    stream?.getGlInterface()?.setIsPreviewHorizontalFlip(mirror)
+                } catch (_: Exception) {
+                }
+                result.success(true)
+            }
+            "setTextOverlay" -> {
+                setTextOverlay(call.argument<String>("text") ?: "")
+                result.success(true)
+            }
             "setAudioVolume" -> {
                 audioVolume = call.argument<Int>("volume") ?: 100
                 updateAudioVolume()
@@ -302,11 +361,15 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             }
             "clearOverlay" -> {
                 overlayBitmap = null
-                try {
-                    overlayFilter?.let { stream?.getGlInterface()?.removeFilter(it) }
-                } catch (_: Exception) {
-                }
-                overlayFilter = null
+                overlayText = ""
+                chromaBitmap = null
+                applyOverlay()
+                result.success(true)
+            }
+            "pickChroma" -> pickChroma(result)
+            "setChromaSensitivity" -> {
+                chromaSensitivity = (call.argument<Double>("sensitivity") ?: 0.8).toFloat().coerceIn(0.1f, 1f)
+                applyOverlay()
                 result.success(true)
             }
             "stop" -> {
@@ -317,7 +380,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                     keepScreenOn(false)
                     stream?.let {
                         if (it.isRecording) it.stopRecord()
-                        if (it.isStreaming) it.stopStream()
+                        if (it.isStreaming) it.stopStream() else if (it.isOnPreview) it.stopPreview()
                     }
                     if (screenActive) stopScreenProjection()
                     screenActive = false
@@ -331,8 +394,14 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     }
 
     private fun start(url: String, retries: Int, result: MethodChannel.Result) {
-        if (!url.startsWith("rtmp://") && !url.startsWith("rtmps://")) {
-            result.error("BAD_URL", "RTMP URL must start with rtmp:// or rtmps://", null)
+        if (url.isNotEmpty() && listOf("rtmp://", "rtmps://", "srt://", "rtsp://", "udp://")
+                .none { url.startsWith(it, ignoreCase = true) }
+        ) {
+            result.error("BAD_URL", "URL harus rtmp://, rtmps://, srt://, rtsp:// atau udp://", null)
+            return
+        }
+        if (url.isEmpty() && !recordRequested) {
+            result.error("BAD_URL", "Isi URL stream atau aktifkan rekam MP4", null)
             return
         }
         val ctx = activity ?: appContext
@@ -375,6 +444,9 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             } catch (_: Exception) {
             }
             stream = null
+            overlayFilter = null
+            textFilter = null
+            chromaFilter = null
             prepared = false
             isStreaming = false
             screenActive = false
@@ -398,10 +470,11 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                     2 -> 1920 to 1080
                     else -> 1280 to 720
                 }
+                if (useHevc) s.setVideoCodec(VideoCodec.H265)
                 val video = s.prepareVideo(w, h, videoBitrate, 30, 2, rotation)
                 val audio = s.prepareAudio(44100, true, 128 * 1024, echoCanceler = micFilters, noiseSuppressor = micFilters)
                 if (!video || !audio) {
-                    result.error("PREPARE_FAILED", "Encoder rejected 720p30 settings", null)
+                    result.error("PREPARE_FAILED", "Encoder rejected ${w}x${h} settings", null)
                     return
                 }
                 prepared = true
@@ -415,12 +488,14 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                     }
                 }
                 applyOverlay()
-                s.startStream(url)
-                isStreaming = true
-                screenActive = false
-                maxRetries = retries
-                retriesLeft = retries
-                lastUrl = url
+                if (url.isNotEmpty()) {
+                    s.startStream(url)
+                    isStreaming = true
+                    screenActive = false
+                    maxRetries = retries
+                    retriesLeft = retries
+                    lastUrl = url
+                }
                 startStats()
                 keepScreenOn(true)
                 if (recordRequested) startRecording(s, ctx)
@@ -432,8 +507,14 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     }
 
     private fun startScreen(url: String, retries: Int, result: MethodChannel.Result) {
-        if (!url.startsWith("rtmp://") && !url.startsWith("rtmps://")) {
-            result.error("BAD_URL", "RTMP URL must start with rtmp:// or rtmps://", null)
+        if (url.isNotEmpty() && listOf("rtmp://", "rtmps://", "srt://", "rtsp://", "udp://")
+                .none { url.startsWith(it, ignoreCase = true) }
+        ) {
+            result.error("BAD_URL", "URL harus rtmp://, rtmps://, srt://, rtsp:// atau udp://", null)
+            return
+        }
+        if (url.isEmpty() && !recordRequested) {
+            result.error("BAD_URL", "Isi URL stream atau aktifkan rekam MP4", null)
             return
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
@@ -492,17 +573,30 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             } catch (_: Exception) {
             }
             stream = null
+            overlayFilter = null
+            textFilter = null
+            chromaFilter = null
             prepared = false
-            val s = GenericStream(ctx, checker, NoVideoSource(), MicrophoneSource().also { micSource = it }).also { stream = it }
+            val s = GenericStream(
+                ctx,
+                checker,
+                NoVideoSource(),
+                if (internalAudio && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    InternalAudioSource(projection).also { internalSource = it }
+                } else {
+                    MicrophoneSource().also { micSource = it }
+                },
+            ).also { stream = it }
             val (w, h) = when (resolutionPreset) {
                 0 -> 480 to 854
                 2 -> 1080 to 1920
                 else -> 720 to 1280
             }
+            if (useHevc) s.setVideoCodec(VideoCodec.H265)
             val video = s.prepareVideo(w, h, videoBitrate, 30)
             val audio = s.prepareAudio(44100, true, 128 * 1024, echoCanceler = micFilters, noiseSuppressor = micFilters)
             if (!video || !audio) {
-                result.error("PREPARE_FAILED", "Encoder rejected 720x1280 settings", null)
+                result.error("PREPARE_FAILED", "Encoder rejected ${w}x${h} settings", null)
                 return
             }
             s.changeVideoSource(ScreenSource(ctx, projection))
@@ -514,10 +608,12 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             isStreaming = true
             screenActive = true
             applyOverlay()
-            s.startStream(url)
-            maxRetries = retries
-            retriesLeft = retries
-            lastUrl = url
+            if (url.isNotEmpty()) {
+                s.startStream(url)
+                maxRetries = retries
+                retriesLeft = retries
+                lastUrl = url
+            }
             startStats()
             keepScreenOn(true)
             if (recordRequested) startRecording(s, ctx)
@@ -538,7 +634,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         val run = object : Runnable {
             override fun run() {
                 val s = stream
-                if (s == null || !isStreaming) return
+                if (s == null || (!isStreaming && !s.isRecording)) return
                 try {
                     val client = s.getStreamClient()
                     val sent = client.getSentVideoFrames()
@@ -564,13 +660,20 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     }
 
     private fun updateAudioVolume() {
-        micSource?.microphoneVolume = (audioVolume.coerceIn(0, 100) / 100f)
+        val volume = audioVolume.coerceIn(0, 100) / 100f
+        micSource?.microphoneVolume = volume
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) internalSource?.microphoneVolume = volume
     }
 
     private fun updateAudioMute() {
-        val mic = micSource ?: return
         try {
-            if (audioMuted) mic.mute() else mic.unMute()
+            if (audioMuted) {
+                micSource?.mute()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) internalSource?.mute()
+            } else {
+                micSource?.unMute()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) internalSource?.unMute()
+            }
         } catch (e: Exception) {
             notify("audio error: ${e.message}")
         }
@@ -579,9 +682,11 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private fun startRecording(s: GenericStream, ctx: Context) {
         if (s.isRecording) return
         val dir = ctx.getExternalFilesDir(null) ?: ctx.filesDir
-        val path = File(dir, "openobs_${System.currentTimeMillis()}.mp4").absolutePath
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        val path = File(dir, "OpenOBS_$stamp.mp4").absolutePath
         try {
             s.startRecord(path, listener = recordListener)
+            currentRecordPath = path
             notify("record: $path")
         } catch (e: Exception) {
             notify("record failed: ${e.message}")
@@ -599,7 +704,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     }
 
     private fun flipCamera(result: MethodChannel.Result) {
-        if (!isStreaming || screenActive) {
+        if (screenActive || cameraSource == null) {
             result.success(false)
             return
         }
@@ -634,25 +739,73 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         act.startActivityForResult(Intent.createChooser(intent, "Pilih logo overlay"), OVERLAY_REQUEST_CODE)
     }
 
+    private fun overlayCorner(): TranslateTo = when (overlayCorner) {
+        "topLeft" -> TranslateTo.TOP_LEFT
+        "bottomLeft" -> TranslateTo.BOTTOM_LEFT
+        "bottomRight" -> TranslateTo.BOTTOM_RIGHT
+        else -> TranslateTo.TOP_RIGHT
+    }
+
+    /** Rebuilds the filter chain: chroma background, then image logo, then text. */
     private fun applyOverlay() {
         val s = stream ?: return
-        val bmp = overlayBitmap ?: return
         try {
-            val filter = ImageFilterRender()
-            filter.setImage(bmp)
-            filter.setScale(overlayScale.toFloat(), overlayScale.toFloat())
-            val corner = when (overlayCorner) {
-                "topLeft" -> TranslateTo.TOP_LEFT
-                "bottomLeft" -> TranslateTo.BOTTOM_LEFT
-                "bottomRight" -> TranslateTo.BOTTOM_RIGHT
-                else -> TranslateTo.TOP_RIGHT
+            val gl = s.getGlInterface()
+            chromaFilter?.let { gl.removeFilter(it) }
+            overlayFilter?.let { gl.removeFilter(it) }
+            textFilter?.let { gl.removeFilter(it) }
+            chromaFilter = null
+            overlayFilter = null
+            textFilter = null
+            chromaBitmap?.let { bmp ->
+                val filter = ChromaFilterRender()
+                filter.setImage(bmp)
+                filter.setSensitive(chromaSensitivity)
+                gl.addFilter(filter)
+                chromaFilter = filter
             }
-            filter.setPosition(corner)
-            s.getGlInterface().setFilter(filter)
-            overlayFilter = filter
+            overlayBitmap?.let { bmp ->
+                val filter = ImageFilterRender()
+                filter.setImage(bmp)
+                filter.setScale(overlayScale.toFloat(), overlayScale.toFloat())
+                filter.setPosition(overlayCorner())
+                gl.addFilter(filter)
+                overlayFilter = filter
+            }
+            if (overlayText.isNotBlank()) {
+                val filter = TextFilterRender()
+                filter.setText(overlayText, 24f, Color.WHITE, Color.argb(140, 0, 0, 0), null)
+                filter.setScale(overlayScale.toFloat(), overlayScale.toFloat())
+                filter.setPosition(overlayCorner())
+                gl.addFilter(filter)
+                textFilter = filter
+            }
         } catch (e: Exception) {
             notify("overlay error: ${e.message}")
         }
+    }
+
+    private fun pickChroma(result: MethodChannel.Result) {
+        val act = activity
+        if (act == null) {
+            result.error("NO_ACTIVITY", "Activity not available", null)
+            return
+        }
+        if (pendingChroma != null) {
+            result.error("BUSY", "Image picker already open", null)
+            return
+        }
+        pendingChroma = result
+        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+            type = "image/*"
+            addCategory(Intent.CATEGORY_OPENABLE)
+        }
+        act.startActivityForResult(Intent.createChooser(intent, "Pilih gambar background"), CHROMA_REQUEST_CODE)
+    }
+
+    private fun setTextOverlay(text: String) {
+        overlayText = text
+        applyOverlay()
     }
 
     private fun downscale(src: Bitmap, max: Int = 512): Bitmap {

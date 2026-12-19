@@ -32,6 +32,8 @@ jobs:
       # Flutter yang terpasang; kode native kita ada di packages/openobs_stream.
       - name: Generate Android host project
         run: flutter create --org com.openobs --project-name openobs_mobile --platforms=android .
+      - name: Set app label
+        run: sed -i 's/android:label="[^"]*"/android:label="Open OBS"/' android/app/src/main/AndroidManifest.xml
       - run: flutter pub get
       - run: flutter test
       - name: Build debug APK
@@ -46,5 +48,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create latest-apk --title "APK terbaru" --notes "APK debug OpenOBS Mobile, dari commit ${{ github.sha }}" 2>/dev/null || true
+          gh release create latest-apk --title "APK terbaru" --notes "APK debug Open OBS, dari commit ${{ github.sha }}" 2>/dev/null || true
+          gh release edit latest-apk --title "APK terbaru" --notes "APK debug Open OBS, dari commit ${{ github.sha }}" 2>/dev/null || true
           gh release upload latest-apk build/app/outputs/flutter-apk/app-debug.apk --clobber

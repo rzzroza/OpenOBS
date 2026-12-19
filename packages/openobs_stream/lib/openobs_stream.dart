@@ -37,6 +37,8 @@ class OpenObsStream {
     int resolution = 1,
     int bitrate = 2500 * 1024,
     int retries = 3,
+    bool hevc = false,
+    bool internalAudio = false,
   }) async {
     final ok = await _channel.invokeMethod<bool>('start', {
       'url': url,
@@ -45,6 +47,8 @@ class OpenObsStream {
       'resolution': resolution,
       'bitrate': bitrate,
       'retries': retries,
+      'hevc': hevc,
+      'internalAudio': internalAudio,
     });
     return ok ?? false;
   }
@@ -58,6 +62,8 @@ class OpenObsStream {
     int resolution = 1,
     int bitrate = 2500 * 1024,
     int retries = 3,
+    bool hevc = false,
+    bool internalAudio = false,
   }) async {
     final ok = await _channel.invokeMethod<bool>('startScreen', {
       'url': url,
@@ -66,6 +72,8 @@ class OpenObsStream {
       'resolution': resolution,
       'bitrate': bitrate,
       'retries': retries,
+      'hevc': hevc,
+      'internalAudio': internalAudio,
     });
     return ok ?? false;
   }
@@ -95,6 +103,32 @@ class OpenObsStream {
 
   static Future<bool> clearOverlay() async {
     final ok = await _channel.invokeMethod<bool>('clearOverlay');
+    return ok ?? false;
+  }
+
+  /// Draws a text overlay on the stream. Empty text removes it.
+  static Future<bool> setTextOverlay(String text) async {
+    final ok = await _channel.invokeMethod<bool>('setTextOverlay', {'text': text});
+    return ok ?? false;
+  }
+
+  /// Mirrors only the on-screen preview (not the streamed video).
+  static Future<bool> setMirror(bool mirror) async {
+    final ok = await _channel.invokeMethod<bool>('setMirror', {'mirror': mirror});
+    return ok ?? false;
+  }
+
+  /// Opens the image picker and uses the chosen image as the chroma-key background.
+  static Future<bool> pickChroma() async {
+    final ok = await _channel.invokeMethod<bool>('pickChroma');
+    return ok ?? false;
+  }
+
+  /// Chroma-key sensitivity, 0.1-1.0 (higher keys more colors).
+  static Future<bool> setChromaSensitivity(double sensitivity) async {
+    final ok = await _channel.invokeMethod<bool>('setChromaSensitivity', {
+      'sensitivity': sensitivity.clamp(0.1, 1.0),
+    });
     return ok ?? false;
   }
 
