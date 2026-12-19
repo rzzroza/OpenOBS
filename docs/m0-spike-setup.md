@@ -46,10 +46,11 @@ Atau unlisted YouTube stream dari YouTube Studio (ingest URL + key).
 ## 4. Ukur gate
 
 **A/V drift (≤ 50 ms / 10 menit)**
-1. Tampilkan stopwatch besar di layar HP (atau di depan kamera) + app memainkan beep tiap detik dari mic.
-2. Rekam stream di endpoint (YouTube unlisted / `ffmpeg -i rtmp://... -c copy test.flv`).
-3. Di 0:10, 5:00, 10:00, ekstrak frame: offset = selisih timestamp tampilan stopwatch vs posisi beep di audio.
-4. Drift = offset(10:00) − offset(0:10). Expected: ≤ 50 ms.
+1. App M0 butuh test mode: layar gelap + 1 frame putih besar bersamaan dengan beep pendek, tiap detik.
+2. Live 10 menit dengan test mode, rekam stream di endpoint: `ffmpeg -i rtmp://<host>/live/<key> -c copy test.flv`
+3. Jalankan: `scripts/av-drift.sh test.flv 50` → exit 0 = lolos gate, 1 = gagal, 2 = tidak terukur.
+4. Drift = offset pasangan beep/flash terakhir − pertama. Expected: ≤ 50 ms.
+   Self-check skrip: `scripts/av-drift-selftest.sh`.
 
 **Glass-to-glass latency (≤ 3 s)**
 1. Kamera merekam layar monitor yang menampilkan stream (loop) + stopwatch HP yang sama terlihat di frame.
