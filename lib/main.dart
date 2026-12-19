@@ -33,12 +33,22 @@ class _StudioScreenState extends State<StudioScreen> {
   final _url = TextEditingController(text: 'rtmp://');
   String _status = 'idle';
   bool _screen = false;
+  bool _record = true;
+  bool _filters = true;
+  String _stats = '';
 
   @override
   void initState() {
     super.initState();
     OpenObsStream.onStatus((status) {
-      if (mounted) setState(() => _status = status);
+      if (!mounted) return;
+      setState(() {
+        if (status.startsWith('bitrate:') || status.startsWith('record')) {
+          _stats = status;
+        } else {
+          _status = status;
+        }
+      });
     });
   }
 
@@ -52,9 +62,9 @@ class _StudioScreenState extends State<StudioScreen> {
     try {
       final url = _url.text.trim();
       if (_screen) {
-        await OpenObsStream.startScreen(url);
+        await OpenObsStream.startScreen(url, record: _record, filters: _filters);
       } else {
-        await OpenObsStream.start(url);
+        await OpenObsStream.start(url, record: _record, filters: _filters);
       }
     } on PlatformException catch (e) {
       setState(() => _status = 'error: ${e.message}');
@@ -119,7 +129,27 @@ class _StudioScreenState extends State<StudioScreen> {
             value: _screen,
             onChanged: (v) => setState(() => _screen = v),
           ),
+          SwitchListTile(
+            dense: true,
+            title: const Text('Rekam juga ke MP4'),
+            subtitle: const Text('File disimpan di folder app (Android/data)'),
+            value: _record,
+            onChanged: (v) => setState(() => _record = v),
+          ),
+          SwitchListTile(
+            dense: true,
+            title: const Text('Filter mic'),
+            subtitle: const Text('Peredam noise + echo cancel'),
+            value: _filters,
+            onChanged: (v) => setState(() => _filters = v),
+          ),
           Text(_status),
+          Text(
+            _stats,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12),
+          ),
           Padding(
             padding: const EdgeInsets.all(12),
             child: Row(

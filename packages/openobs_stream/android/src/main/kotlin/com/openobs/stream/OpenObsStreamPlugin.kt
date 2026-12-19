@@ -11,13 +11,13 @@ import android.os.Build
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
-import androidx.annotation.RequiresApi
-import androidx.core.app.ActivityCompat
+import androidx.annotation.RequiresApiimport androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.pedro.common.ConnectChecker
 import com.pedro.encoder.input.sources.video.NoVideoSource
 import com.pedro.encoder.input.sources.video.ScreenSource
 import com.pedro.encoder.input.video.CameraHelper
+import com.pedro.library.base.recording.RecordController
 import com.pedro.library.generic.GenericStream
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
@@ -28,6 +28,7 @@ import io.flutter.plugin.common.PluginRegistry
 import io.flutter.plugin.common.StandardMessageCodec
 import io.flutter.plugin.platform.PlatformView
 import io.flutter.plugin.platform.PlatformViewFactory
+import java.io.File
 
 /** Camera + mic RTMP stream for the M0 spike, using RootEncoder. */
 class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware {
@@ -47,6 +48,13 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private var mediaProjection: MediaProjection? = null
     private var pendingScreen: Pair<String, MethodChannel.Result>? = null
     private var screenMode = false
+    private var recordRequested = false
+    private var micFilters = true
+
+    private val recordListener = object : RecordController.Listener {
+        override fun onStatusChange(status: RecordController.Status) = notify("record: $status")
+        override fun onError(e: Exception?) = notify("record error: ${e?.message}")
+    }
 
     private val permissionListener =
         object : PluginRegistry.RequestPermissionsResultListener {
@@ -170,16 +178,27 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         override fun onDisconnect() = notify("disconnected")
         override fun onAuthError() = notify("auth error")
         override fun onAuthSuccess() = notify("auth success")
-        override fun onNewBitrate(bitrate: Long) {}
+        override fun onNewBitrate(bitrate: Long) = notify("bitrate: ${bitrate / 1024} kbps")
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "start" -> start(call.argument<String>("url").orEmpty(), result)
-            "startScreen" -> startScreen(call.argument<String>("url").orEmpty(), result)
+            "start" -> {
+                recordRequested = call.argument<Boolean>("record") ?: false
+                micFilters = call.argument<Boolean>("filters") ?: true
+                start(call.argument<String>("url").orEmpty(), result)
+            }
+            "startScreen" -> {
+                recordRequested = call.argument<Boolean>("record") ?: false
+                micFilters = call.argument<Boolean>("filters") ?: true
+                startScreen(call.argument<String>("url").orEmpty(), result)
+            }
             "stop" -> {
                 try {
-                    stream?.let { if (it.isStreaming) it.stopStream() }
+                    stream?.let {
+                        if (it.isRecording) it.stopRecord()
+                        if (it.isStreaming) it.stopStream()
+                    }
                     if (screenMode) stopScreenProjection()
                     result.success(true)
                 } catch (e: Exception) {
@@ -244,7 +263,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 if (s.isOnPreview) s.stopPreview()
                 val rotation = CameraHelper.getCameraOrientation(ctx)
                 val video = s.prepareVideo(1280, 720, 2500 * 1024, 30, 2, rotation)
-                val audio = s.prepareAudio(44100, true, 128 * 1024)
+                val audio = s.prepareAudio(44100, true, 128 * 1024, echoCanceler = micFilters, noiseSuppressor = micFilters)
                 if (!video || !audio) {
                     result.error("PREPARE_FAILED", "Encoder rejected 720p30 settings", null)
                     return
@@ -258,6 +277,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                     }
                 }
                 s.startStream(url)
+                if (recordRequested) startRecording(s, ctx)
             }
             result.success(true)
         } catch (e: Exception) {
@@ -330,7 +350,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             // Prepare with a permission-free source, then swap in the projection.
             s.changeVideoSource(NoVideoSource())
             val video = s.prepareVideo(720, 1280, 2500 * 1024, 30)
-            val audio = s.prepareAudio(44100, true, 128 * 1024)
+            val audio = s.prepareAudio(44100, true, 128 * 1024, echoCanceler = micFilters, noiseSuppressor = micFilters)
             if (!video || !audio) {
                 result.error("PREPARE_FAILED", "Encoder rejected 720x1280 settings", null)
                 return
@@ -341,9 +361,22 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             prepared = true
             screenMode = true
             s.startStream(url)
+            if (recordRequested) startRecording(s, ctx)
             result.success(true)
         } catch (e: Exception) {
             result.error("START_FAILED", e.message, null)
+        }
+    }
+
+    private fun startRecording(s: GenericStream, ctx: Context) {
+        if (s.isRecording) return
+        val dir = ctx.getExternalFilesDir(null) ?: ctx.filesDir
+        val path = File(dir, "openobs_${System.currentTimeMillis()}.mp4").absolutePath
+        try {
+            s.startRecord(path, listener = recordListener)
+            notify("record: $path")
+        } catch (e: Exception) {
+            notify("record failed: ${e.message}")
         }
     }
 

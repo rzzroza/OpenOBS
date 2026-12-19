@@ -9,6 +9,8 @@ void main() {
     expect(find.text('OpenOBS Mobile'), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
     expect(find.text('Rekam layar (bukan kamera)'), findsOneWidget);
+    expect(find.text('Rekam juga ke MP4'), findsOneWidget);
+    expect(find.text('Filter mic'), findsOneWidget);
     expect(find.text('Start'), findsOneWidget);
     expect(find.text('Stop'), findsOneWidget);
   });
