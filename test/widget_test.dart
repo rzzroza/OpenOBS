@@ -697,7 +697,7 @@ void main() {
     final defaultAccent = const Color(0xFFEF4444);
     expect(
       app().darkTheme!.colorScheme.primary,
-      ColorScheme.fromSeed(seedColor: defaultAccent).primary,
+      ColorScheme.fromSeed(seedColor: defaultAccent, brightness: Brightness.dark).primary,
     );
 
     await tester.tap(find.text('Pengaturan'));
@@ -719,7 +719,7 @@ void main() {
     final blueAccent = const Color(0xFF38BDF8);
     expect(
       app().darkTheme!.colorScheme.primary,
-      ColorScheme.fromSeed(seedColor: blueAccent).primary,
+      ColorScheme.fromSeed(seedColor: blueAccent, brightness: Brightness.dark).primary,
     );
   });
 
