@@ -27,6 +27,17 @@ jobs:
         run: sed -i 's/android:label="[^"]*"/android:label="OpenOBS"/' android/app/src/main/AndroidManifest.xml
       - run: flutter pub get
       - run: flutter test
+      # Keystore stabil: tanpa ini setiap runner CI membuat debug key baru,
+      # sehingga update APK ditolak Android (signature mismatch).
+      - name: Restore keystore
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: openobs-debug-keystore-v1
+      - name: Buat keystore jika belum ada
+        run: |
+          mkdir -p ~/.android
+          [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
       - name: Build release APK
         run: flutter build apk --release --build-name=0.1.0 --build-number=${{ github.run_number }} --dart-define=APP_BUILD_NUMBER=${{ github.run_number }}
       - uses: actions/upload-artifact@v4
