@@ -697,6 +697,7 @@ class _StudioScreenState extends State<StudioScreen> {
   static const _presets = {
     'YouTube': 'rtmp://a.rtmp.youtube.com/live2/',
     'TikTok': 'rtmp://push-rtmp-f5.tiktok.com/live/',
+    'Twitch': 'rtmp://live.twitch.tv/app/',
     'MediaMTX': 'rtmp://192.168.1.10:1935/live/test',
   };
 

@@ -1182,4 +1182,22 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getDouble('previewAspect'), 9 / 16);
   });
+
+  testWidgets('preset Twitch mengisi url stream', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pengaturan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Twitch'));
+    await tester.pumpAndSettle();
+    final field = tester.widget<TextField>(
+      find.byWidgetPredicate((w) =>
+          w is TextField && w.decoration?.labelText == 'URL Server / Stream Key'),
+    );
+    expect(field.controller?.text, 'rtmp://live.twitch.tv/app/');
+  });
 }
