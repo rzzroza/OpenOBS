@@ -16,6 +16,8 @@ key.properties
 .env
 .env.*
 *.pem
+.git-token
+.git-askpass.sh
 
 # IDE / OS
 .idea/
