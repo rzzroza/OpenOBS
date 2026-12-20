@@ -1,92 +1,85 @@
 # OpenOBS Mobile
 
-A professional, high-performance mobile live streaming and recording studio for Android built with Flutter and native Kotlin/PedroEncoder. **OpenOBS** bridges desktop-class streaming power (OBS Studio parity concepts) into a mobile-first environment.
+[![CI](https://github.com/rzzroza/OpenOBS/actions/workflows/ci.yml/badge.svg)](https://github.com/rzzroza/OpenOBS/actions/workflows/ci.yml)
+[![Latest APK](https://img.shields.io/github/v/release/rzzroza/OpenOBS?label=latest%20APK&color=blue)](https://github.com/rzzroza/OpenOBS/releases/tag/latest-apk)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/rzzroza/OpenOBS)
 
----
+Mobile live streaming and recording studio for Android, built with Flutter and a native Kotlin encoder (`packages/openobs_stream`). OpenOBS brings desktop-class streaming concepts to a mobile-first, one-handed workflow.
 
-## 📱 Professional UI & Architecture Highlights
+![OpenOBS UI mockup](docs/ui-mockup.png)
 
-- **Obsidian Dark Theme & Ergonomic Layout**: Clean, distraction-free interface designed for mobile creators, optimized for quick one-handed adjustments during live broadcasts.
-- **Pro Audio & Video Controls**: 
-  - Audio Bitrate configuration (`64`, `96`, `128`, `160`, `192 kbps`).
-  - Native **Noise Suppressor** and **Acoustic Echo Canceler (AEC)**.
-  - Configurable Framerate (`24`, `30`, `60 FPS`).
-- **Background Foreground Service**: Keeps camera streaming and local recording active even when the app is minimized or the screen is locked.
-- **Secure Keystore Stream Storage**: Stream URLs and private keys are encrypted using AES-GCM backed by the **Android Keystore**, protecting credentials against unauthorized access.
-- **OBS-Style Adaptive Bitrate**: Automatically scales down bitrate on network instability and restores quality once the connection stabilizes.
+## Features
 
----
+- **RTMP live streaming** and **local MP4 recording**, simultaneously.
+- **True background streaming** via an Android foreground service (`camera|microphone`, `mediaProjection`) — keeps running when the app is minimized or the screen is locked.
+- **Secure stream storage** — RTMP URLs and stream keys encrypted with AES-GCM backed by the Android Keystore, not plaintext `SharedPreferences`.
+- **Adaptive bitrate** — steps down on network instability and restores quality when the connection recovers.
+- **Pro audio controls** — audio bitrate (`64–192 kbps`), noise suppression, acoustic echo cancellation (AEC).
+- **Configurable video** — 720p/1080p, `24`/`30`/`60 FPS`, HEVC on supported hardware.
+- **Scenes, overlay styling, hotkeys, audio mixer** with dB labels, and theme/accent customization.
+- **Obsidian dark theme** designed for quick one-handed adjustments during a broadcast.
 
-## 📊 Keunggulan & Keterbatasan (Pros & Cons)
+## Pros & Cons
 
-### Keunggulan (Pros)
-1. **True Background Live Streaming**: Didukung oleh Android Foreground Service (`camera|microphone` & `mediaProjection`), siaran tetap berjalan mulus meskipun layar HP dikunci atau Anda membuka aplikasi lain.
-2. **Keamanan Data (Secure Keystore)**: Tidak seperti aplikasi open-source lain yang menyimpan RTMP URL / Stream Key dalam file `SharedPreferences` plaintext, OpenOBS mengenkripsinya di level perangkat keras menggunakan **Android Keystore**.
-3. **Kontrol Audio Pro**: Dukungan Noise Suppression & Echo Cancellation bawaan meminimalkan distorsi suara saat live di tempat bising.
-4. **Zero-Cost Automated Build**: Dibangun di atas Flutter & CI/CD GitHub Actions untuk menghasilkan APK debug siap unduh secara otomatis di setiap rilis.
+**Pros**
+- Background streaming that survives screen lock and app switching (foreground service).
+- Stream keys encrypted at rest with Android Keystore instead of plaintext prefs.
+- Pro audio chain: noise suppression, echo cancellation and adjustable bitrate.
+- Adaptive bitrate keeps the stream alive on unstable mobile networks.
+- Free, open source and built automatically by CI into a ready-to-install APK.
 
-### Keterbatasan (Cons)
-1. **Platform Eksklusif Android**: Saat ini arsitektur native encoder (PedroEncoder) berfokus penuh pada optimasi Android. Versi iOS belum didukung.
-2. **Ketergantungan Hardware**: Fitur 60 FPS dan HEVC encoding sangat bergantung pada kapabilitas hardware encoder perangkat Anda (chipset Snapdragon/MediaTek modern sangat direkomendasikan).
-3. **Manajemen Scene Lokal**: Scene disimpan secara lokal di perangkat; belum ada sinkronisasi cloud lintas perangkat (menjaga privasi penuh).
+**Cons**
+- Android only — the native encoder is Android-optimized; iOS is not supported.
+- 60 FPS and HEVC depend on the device's hardware encoder.
+- Scenes are stored locally; there is no cloud sync between devices.
+- The published APK is a debug build, not a Play Store release.
 
----
+## Download
 
-## 📸 Contoh Tampilan (UI Mockups)
+Grab the latest debug APK from the [`latest-apk`](https://github.com/rzzroza/OpenOBS/releases/tag/latest-apk) release.
 
-```
-+-----------------------------------+
-+ [● LIVE] 00:12:45    2500 kbps    +
-+ [ OBS Studio Preview & Camera ]   +
-+                                   +
-+  [ Mulai Siaran ]  [ Rekam MP4 ]  +
-+-----------------------------------+
-+ Audio: [ 128 kbps ] [ NS ] [ AEC] +
-+ Video: [ 720p 30FPS ] [ HEVC: Off ] +
-+ Scene: [ Utama ] [ Wawancara ]    +
-+-----------------------------------+
-```
+## Getting started
 
----
+1. Open **OpenOBS**.
+2. Go to **Pengaturan** and paste your **RTMP URL / stream key** (YouTube Live, TikTok Live, Twitch, …).
+3. Pick resolution (720p/1080p), FPS (30/60) and audio bitrate.
+4. Return to the main screen and tap **Mulai Siaran** — or enable *Rekam MP4* to record locally at the same time.
 
-## 🛠️ Cara Pakai & Instalasi (How to Use)
+Platform-specific RTMP setup (YouTube, TikTok): see [`docs/rtmp-setup-guide.md`](docs/rtmp-setup-guide.md).
 
-### 1. Mengunduh Aplikasi (APK)
-Anda dapat mengunduh file APK debug terbaru secara langsung dari halaman **Releases** repository GitHub ini di bagian tag `latest-apk`.
+## Requirements
 
-### 2. Memulai Siaran (Live Streaming)
-1. Buka aplikasi **OpenOBS**.
-2. Masuk ke menu **Pengaturan** (ikon roda gigi/tab bawah).
-3. Masukkan **URL RTMP / Stream Key** dari platform pilihan Anda (YouTube Live, TikTok Live, Twitch, dll.).
-4. Pilih resolusi (720p / 1080p), FPS (30/60), dan bitrate audio sesuai kebutuhan.
-5. Kembali ke layar utama dan ketuk **Mulai Siaran** (atau centang *Rekam MP4* untuk merekam secara lokal bersamaan).
+- Android device (iOS is not supported; the native encoder is Android-optimized).
+- Hardware encoding capability for 60 FPS / HEVC (modern Snapdragon/MediaTek recommended).
 
-### 3. Panduan Platform (YouTube & TikTok)
-- **YouTube**: Salin *Stream URL* dan *Stream Key* dari YouTube Studio, gabungkan dengan format `rtmp://a.rtmp.youtube.com/live2/STREAM_KEY`.
-- **TikTok**: Gunakan URL RTMP dan Server URL yang disediakan oleh TikTok Live Studio / Creator Center.
-
----
-
-## 🚀 Panduan Developer & Build Mandiri
-
-Jika Anda ingin merakit APK sendiri melalui mesin lokal atau CI:
+## Build from source
 
 ```bash
-# Clone repository
 git clone https://github.com/rzzroza/OpenOBS.git
 cd OpenOBS
 
-# Install dependencies
 flutter pub get
-
-# Jalankan test suite
 flutter test
-
-# Build debug APK
 flutter build apk --debug
 ```
 
----
+The `android/` host project is generated in CI with `flutter create --org com.openobs --project-name openobs_mobile --platforms=android .` so Gradle/AGP versions always match the installed Flutter SDK; the native code lives in `packages/openobs_stream`.
 
-## 📄 Lisensi
-Distribusi terbuka di bawah lisensi MIT. Silakan kembangkan dan modifikasi sesuai kebutuhan penyiaran Anda.
+## Project structure
+
+```
+lib/                      Flutter app (screens, scene store, main UI)
+packages/openobs_stream/  Native encoder plugin (Kotlin/Android)
+test/                     Unit and widget tests
+docs/                     RTMP guide and UI mockups
+scripts/                  A/V drift self-test utilities
+.github/workflows/ci.yml  CI: test → debug APK → publish latest-apk release
+```
+
+## CI / Releases
+
+Every push runs [`ci.yml`](.github/workflows/ci.yml): `flutter test`, build a debug APK, then publish it to the `latest-apk` release.
+
+## License
+
+MIT.
