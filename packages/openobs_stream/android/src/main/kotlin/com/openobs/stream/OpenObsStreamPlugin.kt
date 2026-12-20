@@ -121,6 +121,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private var lastStatsAt = 0L
     private var lastFps = 0
     private var currentRecordPath = ""
+    private var recordingPaused = false
     private var recordFormat = "mp4"
     private var rmsLevel = 0.0f
     private var lastLevelAt = 0L
@@ -417,8 +418,9 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                     stopStats()
                     rmsLevel = 0f
                     keepScreenOn(false)
+                    recordingPaused = false
                     stream?.let {
-                        if (it.isRecording) it.stopRecord()
+                        if (it.isRecording || recordingPaused) it.stopRecord()
                         if (it.isStreaming) it.stopStream() else if (it.isOnPreview) it.stopPreview()
                         it.release()
                     }
@@ -482,11 +484,12 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             }
             "resumeRecording" -> {
                 val s = stream
-                if (s == null || !s.isRecording) {
+                if (s == null || (!s.isRecording && !recordingPaused)) {
                     result.success(false)
                 } else {
                     try {
                         s.resumeRecord()
+                        recordingPaused = false
                         result.success(true)
                     } catch (e: Exception) {
                         result.error("RESUME_FAILED", e.message, null)
@@ -617,6 +620,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                     s.startStream(url)
                     isStreaming = true
                     screenActive = false
+                    recordingPaused = false
                     maxRetries = retries
                     retriesLeft = retries
                     lastUrl = url
@@ -748,6 +752,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 maxRetries = retries
                 retriesLeft = retries
                 lastUrl = url
+                recordingPaused = false
             }
             startStats()
             keepScreenOn(true)
@@ -824,6 +829,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     }
 
     private fun startRecording(s: GenericStream, ctx: Context) {
+        recordingPaused = false
         if (s.isRecording) return
         val dir = ctx.getExternalFilesDir(null) ?: ctx.filesDir
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
@@ -949,6 +955,11 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             var clean = newName.trim()
                 .replace(Regex("[\\\\/:*?\"<>|]"), "_")
                 .trim('.', ' ')
+            // Reject path traversal patterns
+            if (clean.contains("..") || clean.startsWith("/") || clean.startsWith("\\")) {
+                result.success(null)
+                return
+            }
             if (clean.isEmpty()) {
                 result.success(null)
                 return
@@ -962,6 +973,12 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 return
             }
             val target = File(file.parentFile, "$clean.$targetExt")
+            // Reject if target would escape the app's recordings directory
+            val targetCanonical = target.canonicalPath
+            if (!targetCanonical.startsWith(root.path + File.separator)) {
+                result.success(null)
+                return
+            }
             if (target.exists() && target.canonicalPath != file.canonicalPath) {
                 result.success(null)
                 return
