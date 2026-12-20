@@ -2349,6 +2349,7 @@ class _StudioScreenState extends State<StudioScreen> {
           const SizedBox(height: 8),
           // Smart Performance Mode selector (choice chips - avoids dropdown overflow in narrow constraints)
           // Taps update _smartMode and auto-apply via _applySmartMode
+          Text('Mode Performa', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Wrap(
