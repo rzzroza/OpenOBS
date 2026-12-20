@@ -2486,20 +2486,23 @@ class _StudioScreenState extends State<StudioScreen> {
         borderRadius: BorderRadius.circular(_rCard),
         border: Border.all(color: _cardBorder(context)),
       ),
-      child: ListTile(
-        key: const ValueKey('openSettings'),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCard)),
-        leading: Icon(Icons.tune_rounded, color: _effectiveAccent),
-        title: const Text('Pengaturan', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-        subtitle: Text(
-          'Video, output, audio, overlay, lainnya',
-          style: TextStyle(fontSize: 11, color: _hint(context)),
+      child: Material(
+        color: Colors.transparent,
+        child: ListTile(
+          key: const ValueKey('openSettings'),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCard)),
+          leading: Icon(Icons.tune_rounded, color: _effectiveAccent),
+          title: const Text('Pengaturan', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+          subtitle: Text(
+            'Video, output, audio, overlay, lainnya',
+            style: TextStyle(fontSize: 11, color: _hint(context)),
+          ),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => setState(() {
+            _settingsView = 1;
+            _settingsTab = 0;
+          }),
         ),
-        trailing: const Icon(Icons.chevron_right_rounded),
-        onTap: () => setState(() {
-          _settingsView = 1;
-          _settingsTab = 0;
-        }),
       ),
     );
   }
@@ -2534,23 +2537,26 @@ class _StudioScreenState extends State<StudioScreen> {
                   borderRadius: BorderRadius.circular(_rCard),
                   border: Border.all(color: _cardBorder(context)),
                 ),
-                child: ListTile(
-                  key: ValueKey('settingsCategory-${_settingsTabs[i].$1}'),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCard)),
-                  leading: Icon(_settingsTabs[i].$2, color: _effectiveAccent),
-                  title: Text(
-                    _settingsTabs[i].$1,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                child: Material(
+                  color: Colors.transparent,
+                  child: ListTile(
+                    key: ValueKey('settingsCategory-${_settingsTabs[i].$1}'),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCard)),
+                    leading: Icon(_settingsTabs[i].$2, color: _effectiveAccent),
+                    title: Text(
+                      _settingsTabs[i].$1,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      _settingsSubtitles[i],
+                      style: TextStyle(fontSize: 11, color: _hint(context)),
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => setState(() {
+                      _settingsTab = i;
+                      _settingsView = 2;
+                    }),
                   ),
-                  subtitle: Text(
-                    _settingsSubtitles[i],
-                    style: TextStyle(fontSize: 11, color: _hint(context)),
-                  ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => setState(() {
-                    _settingsTab = i;
-                    _settingsView = 2;
-                  }),
                 ),
               ),
             ),
