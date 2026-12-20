@@ -711,7 +711,11 @@ void main() {
     await tester.pumpAndSettle();
 
     // Ganti tema ke Terang.
+    await tester.ensureVisible(find.text('Gelap'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Gelap'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Terang').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Terang').last);
     await tester.pumpAndSettle();
@@ -719,7 +723,11 @@ void main() {
     expect((await SharedPreferences.getInstance()).getString('themeMode'), 'light');
 
     // Ganti aksen ke Biru: seed theme ikut berubah dan tersimpan.
+    await tester.ensureVisible(find.text('Merah'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Merah'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Biru').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Biru').last);
     await tester.pumpAndSettle();
