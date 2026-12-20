@@ -29,7 +29,8 @@ void main() {
 
     expect(find.byType(TextField), findsWidgets);
     expect(find.text('Rekam Layar (Screen Capture)'), findsOneWidget);
-    expect(find.text('Simpan Rekaman ke File MP4'), findsOneWidget);
+    expect(find.text('Simpan Rekaman ke File'), findsOneWidget);
+    expect(find.text('Format Rekaman'), findsOneWidget);
     // Video filter card is present even before a stream, with controls off.
     expect(find.text('FILTER VIDEO'), findsOneWidget);
     expect(find.text('Tambah Filter'), findsOneWidget);
@@ -98,5 +99,123 @@ void main() {
     await tester.tap(find.text('Stop'));
     await tester.pumpAndSettle();
     expect(find.text('Mulai Rekam'), findsOneWidget);
+  });
+
+  testWidgets('recording pause and resume buttons call the channel', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({});
+    final calls = <MethodCall>[];
+    const channel = MethodChannel('com.openobs.stream/control');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'listVideoFilters') return <String>[];
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    bool sent(String method) => calls.any((call) => call.method == method);
+
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mulai Rekam'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pause'), findsOneWidget);
+    await tester.tap(find.text('Pause'));
+    await tester.pumpAndSettle();
+    expect(sent('pauseRecording'), isTrue);
+    expect(find.text('Lanjut'), findsOneWidget);
+
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+    expect(sent('resumeRecording'), isTrue);
+    expect(find.text('Pause'), findsOneWidget);
+  });
+
+  testWidgets('recording format dropdown calls setRecordingFormat', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({});
+    final calls = <MethodCall>[];
+    const channel = MethodChannel('com.openobs.stream/control');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'listVideoFilters') return <String>[];
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pengaturan'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('MP4'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('WebM').last);
+    await tester.pumpAndSettle();
+
+    final call = calls.firstWhere((c) => c.method == 'setRecordingFormat');
+    expect((call.arguments as Map)['format'], 'webm');
+  });
+
+  testWidgets('recordings sheet renames a clip through a dialog', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({});
+    final calls = <MethodCall>[];
+    const channel = MethodChannel('com.openobs.stream/control');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'listVideoFilters') return <String>[];
+      if (call.method == 'listRecordings') {
+        return <Map<String, Object?>>[
+          {
+            'name': 'OpenOBS_1.mp4',
+            'path': '/data/files/OpenOBS_1.mp4',
+            'size': 1024,
+            'modified': 0,
+          },
+        ];
+      }
+      if (call.method == 'renameRecording') return '/data/files/OpenOBS_2.mp4';
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rekaman'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('OpenOBS_1.mp4'), findsOneWidget);
+    await tester.tap(find.byTooltip('Ubah Nama'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ubah nama rekaman'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField), 'Rapat');
+    await tester.tap(find.text('Ubah'));
+    await tester.pumpAndSettle();
+
+    final call = calls.firstWhere((c) => c.method == 'renameRecording');
+    expect((call.arguments as Map)['path'], '/data/files/OpenOBS_1.mp4');
+    expect((call.arguments as Map)['newName'], 'Rapat');
+    expect(find.text('OpenOBS_2.mp4'), findsOneWidget);
   });
 }

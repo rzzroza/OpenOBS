@@ -46,6 +46,10 @@ import com.pedro.encoder.input.video.CameraHelper
 import com.pedro.encoder.utils.gl.TranslateTo
 import com.pedro.library.base.recording.RecordController
 import com.pedro.library.generic.GenericStream
+import com.pedro.library.util.AndroidMuxerRecordController
+import com.pedro.library.util.AndroidMuxerWebmRecordController
+import com.pedro.library.util.FlvMuxerRecordController
+import com.pedro.library.util.Mpeg2TsMuxerRecordController
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -67,6 +71,8 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         const val SCREEN_REQUEST_CODE = 4102
         const val OVERLAY_REQUEST_CODE = 4103
         const val CHROMA_REQUEST_CODE = 4104
+        val RECORDING_FORMATS = listOf("mp4", "webm", "flv", "ts")
+        val RECORDING_EXTS = listOf(".mp4", ".webm", ".flv", ".ts")
     }
 
     private lateinit var channel: MethodChannel
@@ -115,6 +121,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private var lastStatsAt = 0L
     private var lastFps = 0
     private var currentRecordPath = ""
+    private var recordFormat = "mp4"
     private var rmsLevel = 0.0f
     private var lastLevelAt = 0L
 
@@ -436,7 +443,9 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             "listRecordings" -> {
                 val dir = appContext?.getExternalFilesDir(null)
                 val files = dir
-                    ?.listFiles { f -> f.isFile && f.name.endsWith(".mp4", ignoreCase = true) }
+                    ?.listFiles { f ->
+                        f.isFile && RECORDING_EXTS.any { f.name.endsWith(it, ignoreCase = true) }
+                    }
                     ?.sortedByDescending { it.lastModified() }
                     ?: emptyList()
                 result.success(
@@ -453,6 +462,46 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             "openRecording" -> openRecording(call.argument<String>("path").orEmpty(), result)
             "shareRecording" -> shareRecording(call.argument<String>("path").orEmpty(), result)
             "deleteRecording" -> deleteRecording(call.argument<String>("path").orEmpty(), result)
+            "renameRecording" -> renameRecording(
+                call.argument<String>("path").orEmpty(),
+                call.argument<String>("newName").orEmpty(),
+                result,
+            )
+            "pauseRecording" -> {
+                val s = stream
+                if (s == null || !s.isRecording) {
+                    result.success(false)
+                } else {
+                    try {
+                        s.pauseRecord()
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("PAUSE_FAILED", e.message, null)
+                    }
+                }
+            }
+            "resumeRecording" -> {
+                val s = stream
+                if (s == null || !s.isRecording) {
+                    result.success(false)
+                } else {
+                    try {
+                        s.resumeRecord()
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("RESUME_FAILED", e.message, null)
+                    }
+                }
+            }
+            "setRecordingFormat" -> {
+                val format = call.argument<String>("format")?.lowercase()
+                if (format != null && format in RECORDING_FORMATS) {
+                    recordFormat = format
+                    result.success(true)
+                } else {
+                    result.success(false)
+                }
+            }
             else -> result.notImplemented()
         }
     }
@@ -766,12 +815,22 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         }
     }
 
+    /** Picks the muxer that matches the selected recording format. */
+    private fun createRecordController(format: String): RecordController = when (format) {
+        "webm" -> AndroidMuxerWebmRecordController()
+        "flv" -> FlvMuxerRecordController()
+        "ts" -> Mpeg2TsMuxerRecordController()
+        else -> AndroidMuxerRecordController()
+    }
+
     private fun startRecording(s: GenericStream, ctx: Context) {
         if (s.isRecording) return
         val dir = ctx.getExternalFilesDir(null) ?: ctx.filesDir
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val path = File(dir, "OpenOBS_$stamp.mp4").absolutePath
+        val format = if (recordFormat in RECORDING_FORMATS) recordFormat else "mp4"
+        val path = File(dir, "OpenOBS_$stamp.$format").absolutePath
         try {
+            s.setRecordController(createRecordController(format))
             s.startRecord(path, listener = recordListener)
             currentRecordPath = path
             notify("record: $path")
@@ -791,6 +850,14 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         }
     }
 
+    /** MIME type for the player/share sheet, by recording extension. */
+    private fun mimeFor(path: String): String = when {
+        path.endsWith(".webm", ignoreCase = true) -> "video/webm"
+        path.endsWith(".ts", ignoreCase = true) -> "video/mp2t"
+        path.endsWith(".flv", ignoreCase = true) -> "video/x-flv"
+        else -> "video/mp4"
+    }
+
     private fun openRecording(path: String, result: MethodChannel.Result) {
         val app = appContext
         val uri = recordingUri(path)
@@ -800,7 +867,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         }
         try {
             val intent = Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, "video/mp4")
+                .setDataAndType(uri, mimeFor(path))
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             app.startActivity(intent)
             result.success(true)
@@ -818,7 +885,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         }
         try {
             val send = Intent(Intent.ACTION_SEND)
-                .setType("video/mp4")
+                .setType(mimeFor(path))
                 .putExtra(Intent.EXTRA_STREAM, uri)
                 .setClipData(ClipData.newRawUri("recording", uri))
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -832,7 +899,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         }
     }
 
-    /** Deletes only MP4 files inside the app's external files dir. */
+    /** Deletes only recording files inside the app's external files dir. */
     private fun deleteRecording(path: String, result: MethodChannel.Result) {
         val dir = appContext?.getExternalFilesDir(null)
         if (dir == null || path.isEmpty()) {
@@ -845,11 +912,63 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             val inside = file.path.startsWith(root.path + File.separator)
             val ok = inside &&
                 file.isFile &&
-                file.name.endsWith(".mp4", ignoreCase = true) &&
+                RECORDING_EXTS.any { file.name.endsWith(it, ignoreCase = true) } &&
                 file.delete()
             result.success(ok)
         } catch (_: Exception) {
             result.success(false)
+        }
+    }
+
+    /**
+     * Renames a recording inside the app's recordings folder. The new name is
+     * sanitized, keeps the source folder and gets a supported extension
+     * (typed one if valid, else the source one). Returns the new path or null.
+     */
+    private fun renameRecording(path: String, newName: String, result: MethodChannel.Result) {
+        val dir = appContext?.getExternalFilesDir(null)
+        if (dir == null || path.isEmpty() || newName.isBlank()) {
+            result.success(null)
+            return
+        }
+        try {
+            val file = File(path).canonicalFile
+            val root = dir.canonicalFile
+            val inside = file.path.startsWith(root.path + File.separator)
+            if (!inside || !file.isFile ||
+                RECORDING_EXTS.none { file.name.endsWith(it, ignoreCase = true) }
+            ) {
+                result.success(null)
+                return
+            }
+            if (stream?.isRecording == true && file.absolutePath == currentRecordPath) {
+                result.success(null)
+                return
+            }
+            val sourceExt = file.name.substringAfterLast('.', "mp4").lowercase()
+            var clean = newName.trim()
+                .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+                .trim('.', ' ')
+            if (clean.isEmpty()) {
+                result.success(null)
+                return
+            }
+            val typedExt = clean.substringAfterLast('.', "").lowercase()
+            val hasValidExt = typedExt.isNotEmpty() && ".$typedExt" in RECORDING_EXTS
+            val targetExt = if (hasValidExt) typedExt else sourceExt
+            if (hasValidExt) clean = clean.substringBeforeLast('.').trim('.', ' ')
+            if (clean.isEmpty()) {
+                result.success(null)
+                return
+            }
+            val target = File(file.parentFile, "$clean.$targetExt")
+            if (target.exists() && target.canonicalPath != file.canonicalPath) {
+                result.success(null)
+                return
+            }
+            result.success(if (file.renameTo(target)) target.absolutePath else null)
+        } catch (_: Exception) {
+            result.success(null)
         }
     }
 

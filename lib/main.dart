@@ -136,6 +136,8 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _streamingSession = false;
   int _countdownLeft = 0;
   String _recordPath = '';
+  String _recordingFormat = 'mp4';
+  bool _paused = false;
   double _chromaSensitivity = 0.8;
   final Set<String> _videoFilters = <String>{};
   int _startToken = 0;
@@ -162,7 +164,7 @@ class _StudioScreenState extends State<StudioScreen> {
           _dropped = int.tryParse(dropped?.group(1) ?? '') ?? 0;
         } else if (status.startsWith('record:')) {
           final msg = status.substring(7).trim();
-          if (msg.endsWith('.mp4')) {
+          if (_recordingExts.any(msg.toLowerCase().endsWith)) {
             _recordPath = msg;
             _stats = 'Rekaman tersimpan';
           } else {
@@ -202,6 +204,7 @@ class _StudioScreenState extends State<StudioScreen> {
       _countdown = prefs.getBool('countdown') ?? _countdown;
       _lockLandscape = prefs.getBool('lockLandscape') ?? _lockLandscape;
       _chromaSensitivity = prefs.getDouble('chroma') ?? _chromaSensitivity;
+      _recordingFormat = prefs.getString('recordFormat') ?? _recordingFormat;
     });
   }
 
@@ -226,6 +229,7 @@ class _StudioScreenState extends State<StudioScreen> {
     prefs.setBool('countdown', _countdown);
     prefs.setBool('lockLandscape', _lockLandscape);
     prefs.setDouble('chroma', _chromaSensitivity);
+    prefs.setString('recordFormat', _recordingFormat);
   }
 
   void _startTicker() {
@@ -287,6 +291,15 @@ class _StudioScreenState extends State<StudioScreen> {
 
   static const _schemes = ['rtmp://', 'rtmps://', 'srt://', 'rtsp://', 'udp://'];
 
+  /// Recording containers offered by the native plugin.
+  static const _recordingExts = ['.mp4', '.webm', '.flv', '.ts'];
+  static const _formatLabels = <String, String>{
+    'mp4': 'MP4',
+    'webm': 'WebM',
+    'flv': 'FLV',
+    'ts': 'TS',
+  };
+
   /// Video effect filters offered by the native plugin, with Indonesian labels.
   static const _filterLabels = <String, String>{
     'brightness': 'Kecerahan',
@@ -330,8 +343,10 @@ class _StudioScreenState extends State<StudioScreen> {
     setState(() {
       _starting = true;
       _recordPath = '';
+      _paused = false;
     });
     try {
+      await OpenObsStream.setRecordingFormat(_recordingFormat);
       if (_countdown) {
         for (var i = 3; i > 0; i--) {
           if (!mounted || token != _startToken) return;
@@ -425,11 +440,24 @@ class _StudioScreenState extends State<StudioScreen> {
           _status = 'idle';
           _stats = '';
           _recordPath = '';
+          _paused = false;
           _fps = 0;
           _dropped = 0;
           _videoFilters.clear();
         });
       }
+    }
+  }
+
+  Future<void> _togglePause() async {
+    final ok = _paused ? await OpenObsStream.resumeRecording() : await OpenObsStream.pauseRecording();
+    if (!mounted) return;
+    if (ok) {
+      setState(() => _paused = !_paused);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Rekaman tidak aktif')),
+      );
     }
   }
 
@@ -539,6 +567,64 @@ class _StudioScreenState extends State<StudioScreen> {
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    IconButton(
+                      tooltip: 'Ubah Nama',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.drive_file_rename_outline_rounded, size: 18),
+                      onPressed: () async {
+                        if (path == _recordPath) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Rekaman sedang berjalan')),
+                          );
+                          return;
+                        }
+                        final currentName = r['name'] as String? ?? path.split('/').last;
+                        final dot = currentName.lastIndexOf('.');
+                        final base = dot > 0 ? currentName.substring(0, dot) : currentName;
+                        var typed = base;
+                        final newName = await showDialog<String>(
+                          context: context,
+                          builder: (dialogContext) => AlertDialog(
+                            title: const Text('Ubah nama rekaman'),
+                            content: TextFormField(
+                              initialValue: base,
+                              autofocus: true,
+                              onChanged: (v) => typed = v,
+                              decoration: const InputDecoration(
+                                labelText: 'Nama baru',
+                                helperText: 'Ekstensi mengikuti format file',
+                              ),
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(dialogContext),
+                                child: const Text('Batal'),
+                              ),
+                              FilledButton(
+                                onPressed: () => Navigator.pop(dialogContext, typed.trim()),
+                                child: const Text('Ubah'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (newName == null || newName.isEmpty) return;
+                        final newPath = await OpenObsStream.renameRecording(path, newName);
+                        if (!context.mounted) return;
+                        if (newPath == null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Gagal mengubah nama rekaman')),
+                          );
+                          return;
+                        }
+                        setSheet(() {
+                          list[i] = {
+                            ...r,
+                            'name': newPath.split('/').last,
+                            'path': newPath,
+                          };
+                        });
+                      },
+                    ),
                     IconButton(
                       tooltip: 'Bagikan',
                       visualDensity: VisualDensity.compact,
@@ -879,42 +965,61 @@ class _StudioScreenState extends State<StudioScreen> {
     );
   }
 
-  /// One primary CTA: GO LIVE/record when idle, Stop only while running.
+  /// One primary CTA: GO LIVE/record when idle, Stop and Pause/Resume while running.
   Widget _actionBar() {
     final running = _live || _starting;
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 250),
       child: running
-          ? SizedBox(
-              key: const ValueKey('stop'),
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _stop,
-                icon: const Icon(Icons.stop_rounded, size: 20),
-                label: Text(_starting && !_live ? 'Batal' : 'Stop'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF322222),
-                  foregroundColor: _liveRed,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCtl)),
+              ? Row(
+                  key: const ValueKey('running-controls'),
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: FilledButton.icon(
+                        onPressed: _stop,
+                        icon: const Icon(Icons.stop_rounded, size: 20),
+                        label: Text(_starting && !_live ? 'Batal' : 'Stop'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF322222),
+                          foregroundColor: _liveRed,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCtl)),
+                        ),
+                      ),
+                    ),
+                    if (_live && _record) ...[
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _togglePause,
+                          icon: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded, size: 18),
+                          label: Text(_paused ? 'Lanjut' : 'Pause'),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            side: const BorderSide(color: _cardBorder),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCtl)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                )
+              : SizedBox(
+                  key: const ValueKey('go'),
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: _start,
+                    icon: const Icon(Icons.fiber_manual_record, size: 18),
+                    label: Text(_target.isEmpty ? 'Mulai Rekam' : 'Mulai Siaran'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _liveRed,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCtl)),
+                    ),
+                  ),
                 ),
-              ),
-            )
-          : SizedBox(
-              key: const ValueKey('go'),
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _start,
-                icon: const Icon(Icons.fiber_manual_record, size: 18),
-                label: Text(_target.isEmpty ? 'Mulai Rekam' : 'Mulai Siaran'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: _liveRed,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCtl)),
-                ),
-              ),
-            ),
     );
   }
 
@@ -1028,13 +1133,36 @@ class _StudioScreenState extends State<StudioScreen> {
           const Divider(),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Simpan Rekaman ke File MP4', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            title: const Text('Simpan Rekaman ke File', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
             subtitle: const Text('Simpan salinan lokal bersamaan dengan siaran', style: TextStyle(fontSize: 11, color: _hint)),
             value: _record,
             onChanged: (v) => setState(() {
               _record = v;
               _saveSettings();
             }),
+          ),
+          Row(
+            children: [
+              const Expanded(child: Text('Format Rekaman', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
+              DropdownButton<String>(
+                value: _recordingFormat,
+                underline: const SizedBox.shrink(),
+                dropdownColor: _cardBg,
+                items: [
+                  for (final entry in _formatLabels.entries)
+                    DropdownMenuItem(
+                      value: entry.key,
+                      child: Text(entry.value, style: const TextStyle(fontSize: 13)),
+                    ),
+                ],
+                onChanged: (format) {
+                  if (format == null) return;
+                  setState(() => _recordingFormat = format);
+                  OpenObsStream.setRecordingFormat(format);
+                  _saveSettings();
+                },
+              ),
+            ],
           ),
           if (_recordPath.isNotEmpty) ...[
             const SizedBox(height: 4),

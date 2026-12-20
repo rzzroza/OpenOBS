@@ -201,4 +201,32 @@ class OpenObsStream {
     final ok = await _channel.invokeMethod<bool>('deleteRecording', {'path': path});
     return ok ?? false;
   }
+
+  /// Pauses the active recording. False when nothing is recording.
+  static Future<bool> pauseRecording() async {
+    final ok = await _channel.invokeMethod<bool>('pauseRecording');
+    return ok ?? false;
+  }
+
+  /// Resumes a paused recording. False when nothing is recording.
+  static Future<bool> resumeRecording() async {
+    final ok = await _channel.invokeMethod<bool>('resumeRecording');
+    return ok ?? false;
+  }
+
+  /// Recording container: mp4 (default), webm, flv or ts. The file
+  /// extension follows the format. Invalid formats return false.
+  static Future<bool> setRecordingFormat(String format) async {
+    final ok = await _channel.invokeMethod<bool>('setRecordingFormat', {'format': format});
+    return ok ?? false;
+  }
+
+  /// Renames a recording inside the app's recordings folder. Returns the
+  /// new absolute path, or null when the name/path is rejected.
+  static Future<String?> renameRecording(String path, String newName) async {
+    return _channel.invokeMethod<String>('renameRecording', {
+      'path': path,
+      'newName': newName,
+    });
+  }
 }
