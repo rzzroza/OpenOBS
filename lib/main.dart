@@ -2135,7 +2135,9 @@ class _StudioScreenState extends State<StudioScreen> {
       child: ExpansionTile(
         // Stable key: going live inserts the stats card before this tile and
         // would otherwise recreate it collapsed, hiding the settings below.
-        key: const PageStorageKey<String>('advancedSettings'),
+        // ValueKey (not PageStorageKey): PageStorage shares one bucket with the
+        // TextField scrollables below and crashes on a bool/double cast.
+        key: const ValueKey<String>('advancedSettings'),
         tilePadding: EdgeInsets.zero,
         childrenPadding: EdgeInsets.zero,
         maintainState: true,
