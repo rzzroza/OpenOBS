@@ -1957,7 +1957,7 @@ class _StudioScreenState extends State<StudioScreen> {
     );
   }
 
-  /// Telemetry HUD visible only when live; shows encoder FPS, dropped frames, actual bitrate.
+  /// Telemetry HUD visible only when live; shows encoder FPS, dropped frames, bitrate, connection health.
   Widget _telemetryHUD(BuildContext context) {
     if (!_live) return const SizedBox.shrink();
     // Map position string to alignment
@@ -1976,21 +1976,50 @@ class _StudioScreenState extends State<StudioScreen> {
       default:
         align = Alignment.bottomRight;
     }
+    // Connection health calculation
+    double healthRatio = 1.0;
+    if (_videoFps > 0 && _droppedFrames > 0) {
+      healthRatio = (_videoFps / (_videoFps + _droppedFrames)).clamp(0.0, 1.0);
+    }
+    Color healthColor;
+    if (healthRatio >= 0.9) {
+      healthColor = Colors.green; // Good
+    } else if (healthRatio >= 0.7) {
+      healthColor = Colors.amber; // Fair
+    } else {
+      healthColor = Colors.red; // Poor
+    }
     return Positioned(
       key: const Key('telemetryHUD'),
       child: Align(
         alignment: align,
         child: Card(
-          elevation: 2,
+          elevation: 4,
+          color: Color(0xFF181818),
           child: Padding(
             padding: const EdgeInsets.all(8.0),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.remove, size: 16, color: Colors.amber),
+                const Icon(Icons.remove, size: 16, color: healthColor),
                 const SizedBox(width: 4),
-                Text('$_videoFps fps, $_droppedFrames dropped, $_bitrateKbps kbps',
+                Text('$_videoFps fps',
+                    style: TextStyle(fontSize: _hudFontSize, color: healthColor)),
+                const SizedBox(width: 6),
+                Text('$_droppedFrames dropped',
+                    style: TextStyle(fontSize: _hudFontSize, color: _hudFontSize > 14 ? Colors.white70 : Colors.grey)),
+                const SizedBox(width: 6),
+                Text('$_bitrateKbps kbps',
                     style: TextStyle(fontSize: _hudFontSize, color: Colors.amber)),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: healthColor.withAlpha(50),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(healthColor == Colors.green ? Icons.signal_cellular_4_bar : healthColor == Colors.amber ? Icons.signal_cellular_3_bar : Icons.signal_cellular_0_bar, size: 14, color: healthColor),
+                ),
               ],
             ),
           ),
@@ -2468,6 +2497,98 @@ class _StudioScreenState extends State<StudioScreen> {
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 8),
+          // HUD Settings card
+          _SettingsCard(
+            children: [
+              const Text('Telemetry HUD', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+              const Divider(),
+              Row(
+                children: [
+                  const Expanded(child: Text('Posisi', style: TextStyle(fontSize: 12))),
+                  Expanded(
+                    child: DropdownButton<String>(
+                      value: _hudPosition,
+                      underline: const SizedBox.shrink(),
+                      dropdownColor: _cardBg(context),
+                      items: const [
+                        DropdownMenuItem(value: 'top-left', child: Text('Kiri Atas', style: TextStyle(fontSize: 11))),
+                        DropdownMenuItem(value: 'top-right', child: Text('Atas Kanan', style: TextStyle(fontSize: 11))),
+                        DropdownMenuItem(value: 'bottom-left', child: Text('Bawah Kiri', style: TextStyle(fontSize: 11))),
+                        DropdownMenuItem(value: 'bottom-right', child: Text('Bawah Kanan', style: TextStyle(fontSize: 11))),
+                      ],
+                      onChanged: (v) {
+                        if (v != null && !_live) {
+                          setState(() => _hudPosition = v);
+                          _saveSettings();
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const Divider(),
+              Row(
+                children: [
+                  const Expanded(child: Text('Selalu di Atas', style: TextStyle(fontSize: 12))),
+                  Switch(
+                    value: _hudAlwaysOnTop,
+                    onChanged: (v) {
+                      if (!_live) {
+                        setState(() => _hudAlwaysOnTop = v);
+                        _saveSettings();
+                      }
+                    },
+                  ),
+                ],
+              ),
+              const Divider(),
+              Row(
+                children: [
+                  const Expanded(child: Text('Kecerahan', style: TextStyle(fontSize: 12))),
+                  Expanded(
+                    child: Slider(
+                      value: _hudTransparency.toDouble(),
+                      min: 0,
+                      max: 100,
+                      divisions: 10,
+                      label: _hudTransparency.round().toString(),
+                      onChanged: (v) {
+                        if (!_live) {
+                          setState(() => _hudTransparency = v.round());
+                          _saveSettings();
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const Divider(),
+              Row(
+                children: [
+                  const Expanded(child: Text('Ukuran Teks', style: TextStyle(fontSize: 12))),
+                  Expanded(
+                    child: DropdownButton<double>(
+                      value: _hudFontSize,
+                      underline: const SizedBox.shrink(),
+                      dropdownColor: _cardBg(context),
+                      items: const [
+                        DropdownMenuItem(value: 10.0, child: Text('Kecil', style: TextStyle(fontSize: 10))),
+                        DropdownMenuItem(value: 12.0, child: Text('Sedang', style: TextStyle(fontSize: 12))),
+                        DropdownMenuItem(value: 14.0, child: Text('Besar', style: TextStyle(fontSize: 14))),
+                      ],
+                      onChanged: (v) {
+                        if (!_live && v != null) {
+                          setState(() => _hudFontSize = v);
+                          _saveSettings();
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           Row(
