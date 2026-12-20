@@ -361,6 +361,7 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _autoUpdateCheck = true;
   bool _checkingUpdate = false;
   String _deviceTier = '';
+  int _settingsTab = 0;
   bool _starting = false;
   bool _stopping = false;
   bool _streamingSession = false;
@@ -622,7 +623,6 @@ class _StudioScreenState extends State<StudioScreen> {
   /// Silent mode only reacts when a newer build exists.
   Future<void> _checkForUpdate({bool silent = false}) async {
     if (_checkingUpdate) return;
-    // Auto-check only in release builds; widget tests must not hit the network.
     if (silent && !kReleaseMode) return;
     if (!kIsWeb && Platform.environment['FLUTTER_TEST'] == 'true') return;
     setState(() => _checkingUpdate = true);
@@ -630,7 +630,11 @@ class _StudioScreenState extends State<StudioScreen> {
     try {
       final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
       try {
-        final req = await client.getUrl(Uri.parse(_updateManifestUrl));
+        final uri = Uri.parse(_updateManifestUrl).replace(
+          queryParameters: {'t': DateTime.now().millisecondsSinceEpoch.toString()},
+        );
+        final req = await client.getUrl(uri);
+        req.headers.set('Cache-Control', 'no-cache');
         final res = await req.close().timeout(const Duration(seconds: 12));
         if (res.statusCode == 200) {
           info = jsonDecode(await res.transform(utf8.decoder).join()) as Map<String, dynamic>;
@@ -648,7 +652,13 @@ class _StudioScreenState extends State<StudioScreen> {
       await _showUpdateDialog(info, remote);
     } else if (!silent) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(remote == 0 ? 'Gagal memeriksa update' : 'Aplikasi sudah versi terbaru')),
+        SnackBar(
+          content: Text(
+            remote == 0
+                ? 'Gagal memeriksa update (periksa koneksi)'
+                : 'Sudah versi terbaru (Build $_appBuildNumber, Server build $remote)',
+          ),
+        ),
       );
     }
   }
@@ -2501,7 +2511,47 @@ class _StudioScreenState extends State<StudioScreen> {
     );
   }
 
+  static const _settingsTabs = [
+    ('Video', Icons.videocam_rounded),
+    ('Output', Icons.output_rounded),
+    ('Audio', Icons.mic_rounded),
+    ('Overlay', Icons.layers_rounded),
+    ('Lainnya', Icons.tune_rounded),
+  ];
+
   List<Widget> _settingsCards(BuildContext context) {
+    final section = switch (_settingsTab.clamp(0, _settingsTabs.length - 1)) {
+      1 => _outputSettings(context),
+      2 => _audioSettings(context),
+      3 => _overlaySettings(context),
+      4 => _moreSettings(context),
+      _ => _videoSettings(context),
+    };
+    return [
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (var i = 0; i < _settingsTabs.length; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              ChoiceChip(
+                key: ValueKey('settingsTab-${_settingsTabs[i].$1}'),
+                label: Text(_settingsTabs[i].$1, style: const TextStyle(fontSize: 12)),
+                avatar: Icon(_settingsTabs[i].$2, size: 14),
+                selected: _settingsTab == i,
+                visualDensity: VisualDensity.compact,
+                onSelected: (_) => setState(() => _settingsTab = i),
+              ),
+            ],
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+      ...section,
+    ];
+  }
+
+  List<Widget> _videoSettings(BuildContext context) {
     return [
       const _SectionHeader(title: 'Video', icon: Icons.videocam_rounded),
       const SizedBox(height: 8),
