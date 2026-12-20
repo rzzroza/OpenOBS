@@ -1645,7 +1645,7 @@ class _StudioScreenState extends State<StudioScreen> {
           ),
         )
       : !kIsWeb && Platform.isAndroid
-          ? const AndroidView(viewType: OpenObsStream.previewViewType)
+          ? const RepaintBoundary(child: AndroidView(viewType: OpenObsStream.previewViewType))
           : Container(color: Colors.black);
 
   @override
@@ -2165,7 +2165,7 @@ class _StudioScreenState extends State<StudioScreen> {
         key: const ValueKey<String>('advancedSettings'),
         tilePadding: EdgeInsets.zero,
         childrenPadding: EdgeInsets.zero,
-        maintainState: true,
+        maintainState: false,
         shape: const Border(),
         collapsedShape: const Border(),
         leading: Icon(Icons.tune_rounded, size: 20, color: _effectiveAccent),
