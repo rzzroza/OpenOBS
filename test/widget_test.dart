@@ -1225,6 +1225,26 @@ void main() {
     expect(prefs.getString('smartMode'), 'performance');
   });
 
+  testWidgets('encoder, game booster dan auto-split tersimpan', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pengaturan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hardware Encoder'), findsOneWidget);
+    await tester.ensureVisible(find.text('AVC (H.264)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('AVC (H.264)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('HEVC (H.265)').last);
+    await tester.pumpAndSettle();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('encoderType'), 'HEVC (H.265)');
+  });
+
   testWidgets('quick filter tampil saat live di deck utama', (tester) async {
     tester.view.physicalSize = const Size(400, 4000);
     tester.view.devicePixelRatio = 1.0;

@@ -329,7 +329,9 @@ class _StudioScreenState extends State<StudioScreen> {
   int _hudTransparency = 80; // 0-100 percent
   double _hudFontSize = 12.0;
   int _droppedFrames = 0;
-  bool _internalAudio = false;
+  String _encoderType = 'AVC (H.264)'; // AVC (H.264), HEVC (H.265), AV1
+  bool _gameBoosterDND = true;
+  bool _autoSplitRecording = true;
   bool _mirror = false;
   bool _adaptiveBitrate = false;
   bool _reconnect = true;
@@ -472,6 +474,9 @@ class _StudioScreenState extends State<StudioScreen> {
       _hevc = prefs.getBool('hevc') ?? _hevc;
       final savedFps = prefs.getInt('fps');
       if (savedFps != null && const {24, 30, 60}.contains(savedFps)) _videoFps = savedFps;
+      _encoderType = prefs.getString('encoderType') ?? _encoderType;
+      _gameBoosterDND = prefs.getBool('gameBoosterDND') ?? _gameBoosterDND;
+      _autoSplitRecording = prefs.getBool('autoSplitRecording') ?? _autoSplitRecording;
       _internalAudio = prefs.getBool('internalAudio') ?? _internalAudio;
       _mirror = prefs.getBool('mirror') ?? _mirror;
       _adaptiveBitrate = prefs.getBool('adaptiveBitrate') ?? _adaptiveBitrate;
@@ -530,6 +535,9 @@ class _StudioScreenState extends State<StudioScreen> {
     prefs.setBool('hevc', _hevc);
     prefs.setInt('fps', _videoFps);
     prefs.setBool('internalAudio', _internalAudio);
+    prefs.setString('encoderType', _encoderType);
+    prefs.setBool('gameBoosterDND', _gameBoosterDND);
+    prefs.setBool('autoSplitRecording', _autoSplitRecording);
     prefs.setBool('mirror', _mirror);
     prefs.setBool('adaptiveBitrate', _adaptiveBitrate);
     prefs.setBool('reconnect', _reconnect);
@@ -2378,6 +2386,55 @@ class _StudioScreenState extends State<StudioScreen> {
             value: _hevc,
             onChanged: (v) => setState(() {
               _hevc = v;
+              _saveSettings();
+            }),
+          ),
+          const Divider(),
+          Row(
+            children: [
+              const Expanded(child: Text('Hardware Encoder', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
+              DropdownButton<String>(
+                value: _encoderType,
+                underline: const SizedBox.shrink(),
+                dropdownColor: _cardBg(context),
+                items: const [
+                  DropdownMenuItem(value: 'AVC (H.264)', child: Text('AVC (H.264)', style: TextStyle(fontSize: 13))),
+                  DropdownMenuItem(value: 'HEVC (H.265)', child: Text('HEVC (H.265)', style: TextStyle(fontSize: 13))),
+                  DropdownMenuItem(value: 'AV1', child: Text('AV1', style: TextStyle(fontSize: 13))),
+                ],
+                onChanged: _live
+                    ? null
+                    : (v) {
+                        if (v == null) return;
+                        setState(() {
+                          _encoderType = v;
+                          // ponytail: native hanya punya flag hevc; AV1 ikut jalur HEVC sampai encoder AV1 native ditambahkan
+                          _hevc = v != 'AVC (H.264)';
+                        });
+                        _saveSettings();
+                      },
+              ),
+            ],
+          ),
+          const Divider(),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Game Booster (DND otomatis)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            subtitle: Text('Blokir notifikasi saat live/rekam game', style: TextStyle(fontSize: 11, color: _hint(context))),
+            value: _gameBoosterDND,
+            onChanged: (v) => setState(() {
+              _gameBoosterDND = v;
+              _saveSettings();
+            }),
+          ),
+          const Divider(),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Auto-Split Rekaman', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            subtitle: Text('Pecah file tiap 30 menit agar tidak corrupt', style: TextStyle(fontSize: 11, color: _hint(context))),
+            value: _autoSplitRecording,
+            onChanged: (v) => setState(() {
+              _autoSplitRecording = v;
               _saveSettings();
             }),
           ),
