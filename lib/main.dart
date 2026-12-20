@@ -129,7 +129,7 @@ class OpenObsAppState extends State<OpenObsApp> {
   Widget build(BuildContext context) {
     final accent = _getAccent(_accentName);
     return MaterialApp(
-      title: 'Open OBS',
+      title: 'OpenOBS',
       debugShowCheckedModeBanner: false,
       themeMode: _themeMode,
       theme: ThemeData(
@@ -1643,7 +1643,7 @@ class _StudioScreenState extends State<StudioScreen> {
               decoration: BoxDecoration(color: _effectiveAccent, shape: BoxShape.circle),
             ),
             const SizedBox(width: 8),
-            const Text('Open OBS'),
+            const Text('OpenOBS'),
           ],
         ),
         actions: [
@@ -2950,7 +2950,7 @@ class _StudioScreenState extends State<StudioScreen> {
       _SettingsCard(
         children: [
           Text(
-            'Open OBS Mobile v0.1.0\nStudio Live Streaming & Rekaman Seluler mirip OBS Studio.',
+            'OpenOBS Mobile v0.1.0\nStudio Live Streaming & Rekaman Seluler mirip OBS Studio.',
             style: TextStyle(fontSize: 13, color: _hint(context)),
           ),
           const SizedBox(height: 12),

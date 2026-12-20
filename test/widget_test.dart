@@ -17,7 +17,7 @@ void main() {
     await tester.pumpWidget(const OpenObsApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('Open OBS'), findsOneWidget);
+    expect(find.text('OpenOBS'), findsOneWidget);
     // Idle: only the primary CTA is visible; Stop appears once running.
     expect(find.text('Mulai Rekam'), findsOneWidget);
     expect(find.text('Stop'), findsNothing);

@@ -24,14 +24,14 @@ jobs:
       - name: Generate Android host project
         run: flutter create --org com.openobs --project-name openobs_mobile --platforms=android .
       - name: Set app label
-        run: sed -i 's/android:label="[^"]*"/android:label="Open OBS"/' android/app/src/main/AndroidManifest.xml
+        run: sed -i 's/android:label="[^"]*"/android:label="OpenOBS"/' android/app/src/main/AndroidManifest.xml
       - run: flutter pub get
       - run: flutter test
       - name: Build debug APK
         run: flutter build apk --debug
       - uses: actions/upload-artifact@v4
         with:
-          name: openobs-mobile-debug-apk
+          name: OpenOBS-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
       # APK langsung (tanpa zip) supaya bisa diunduh & di-install dari HP.
       - name: Publish APK to release
@@ -39,6 +39,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create latest-apk --title "APK terbaru" --notes "APK debug Open OBS, dari commit ${{ github.sha }}" 2>/dev/null || true
-          gh release edit latest-apk --title "APK terbaru" --notes "APK debug Open OBS, dari commit ${{ github.sha }}" 2>/dev/null || true
+          gh release create latest-apk --title "OpenOBS APK terbaru" --notes "APK debug OpenOBS, dari commit ${{ github.sha }}" 2>/dev/null || true
+          gh release edit latest-apk --title "OpenOBS APK terbaru" --notes "APK debug OpenOBS, dari commit ${{ github.sha }}" 2>/dev/null || true
           gh release upload latest-apk build/app/outputs/flutter-apk/app-debug.apk --clobber

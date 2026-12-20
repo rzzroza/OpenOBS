@@ -55,7 +55,7 @@ class StreamForegroundService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Open OBS sedang siaran")
+            .setContentTitle("OpenOBS sedang siaran")
             .setContentText("Streaming dan rekaman berjalan di latar belakang")
             .setSmallIcon(android.R.drawable.presence_video_online)
             .setOngoing(true)

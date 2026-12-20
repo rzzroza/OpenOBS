@@ -1,2 +1,23 @@
-rust/target/
-.superpowers/
+# Flutter / Dart
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Android (host project generated in CI)
+android/.gradle/
+android/local.properties
+*.keystore
+*.jks
+key.properties
+
+# Secrets
+.env
+.env.*
+*.pem
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store

@@ -1,6 +1,6 @@
-# Panduan Penggunaan & Setup Open OBS Mobile
+# Panduan Penggunaan & Setup OpenOBS Mobile
 
-Dokumen ini mencakup panduan konfigurasi RTMP serta penggunaan fitur-fitur baru di Open OBS Mobile (Filter, Scene, Hotkey, Rekaman & Pause, Tema & Aksesibilitas, serta Stats Dock).
+Dokumen ini mencakup panduan konfigurasi RTMP serta penggunaan fitur-fitur baru di OpenOBS Mobile (Filter, Scene, Hotkey, Rekaman & Pause, Tema & Aksesibilitas, serta Stats Dock).
 
 ---
 

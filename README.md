@@ -1,55 +1,92 @@
-# Open OBS Mobile
+# OpenOBS Mobile
 
-Open OBS Mobile adalah studio live streaming dan perekaman seluler open-source yang dirancang untuk membawa pengalaman dan kemudahan OBS Studio ke perangkat Android (didukung Flutter + RootEncoder).
-
-## Fitur Utama
-
-- **Streaming Fleksibel**: Mendukung RTMP, RTMPS, SRT, RTSP, dan UDP ke YouTube, TikTok, MediaMTX, dan server kustom.
-- **Dual Capture Modes**: Siaran langsung atau rekam menggunakan kamera (depan/belakang, flip, mirror preview) atau tangkapan layar perangkat (Screen Capture) dengan audio internal (Android 10+).
-- **Video Filter & Chroma Key**: Lebih dari 12 filter efek real-time (Sepia, Grayscale, Cartoon, Blur, Kecerahan, Kontras, dll.) dan dukungan Chroma Key (Green Screen) berbasis OpenGL ES.
-- **Manajemen Rekaman Lengkap**: Perekaman paralel ke file lokal dengan pilihan format (`mp4`, `webm`, `flv`, `ts`), tombol Pause/Resume, rename, share, play, dan hapus klip.
-- **Dynamic / Adaptive Bitrate**: Penyesuaian bitrate otomatis on-the-fly saat koneksi tidak stabil, dengan auto-reconnect (3x percobaan).
-- **Scene / Preset Manager**: Simpan konfigurasi scene (url, filter, overlay, orientasi, audio) dan terapkan secara instan tanpa memutus siaran.
-- **Hotkey & Shortcut Hardware**: Shortcut keyboard (Space = Mulai/Stop, M = Mute, R = Rekam, F = Flip, 1-9 = Scene N).
-- **Mixer Audio Lanjutan**: Meter VU dBFS (-60 hingga 0 dB), peak hold, tombol mute mikrofon khusus, dan kontrol volume presisi.
-- **Tema & Aksesibilitas**: Pilihan tema Gelap/Terang/Sistem, 5 warna aksen (Merah, Biru, Hijau, Ungu, Oranye), mode buta warna kontras tinggi, dan skala teks dapat disesuaikan.
-- **Stats Dock & Pengaturan Terstruktur**: Kartu statistik real-time (durasi, bitrate aktual, FPS, dropped frames, level audio) dan pengaturan bergaya OBS yang dikelompokkan rapi.
+A professional, high-performance mobile live streaming and recording studio for Android built with Flutter and native Kotlin/PedroEncoder. **OpenOBS** bridges desktop-class streaming power (OBS Studio parity concepts) into a mobile-first environment.
 
 ---
 
-## Matriks Fitur: OBS Studio vs Open OBS Mobile
+## 📱 Professional UI & Architecture Highlights
 
-| Area Fitur OBS Studio | Status Open OBS Mobile | Alasan / Catatan Arsitektur |
-| --- | --- | --- |
-| Video Capture / Camera / Screen | **Didukung** | CameraX (kamera depan/belakang, flip, mirror) & MediaProjection (screen capture) |
-| Streaming RTMP / RTMPS / SRT / RTSP / UDP | **Didukung** | RootEncoder RTMP/SRT/RTSP/Generic sinks |
-| Rekaman Lokal (MP4/WebM/FLV/TS) + Pause | **Didukung** | AndroidMuxerRecordController / WebM / FLV / TS, pause/resume |
-| Filter Video (Color Correction, Blur, Chroma Key) | **Didukung** | OpenGL ES fragment shaders (`stream.getGlInterface()`) |
-| Scene Manager (Preset & Multi-config) | **Sebagian** | Single video source pipeline; scene menyimpan preset konfig & filter |
-| Audio Mixer (dB VU, Peak, Mute, Volume) | **Didukung** | RMS audio meter dengan konversi linear ke dBFS |
-| Adaptive Bitrate & Auto-Reconnect | **Didukung** | Penyesuaian bitrate on-the-fly (`setVideoBitrateOnFly`) |
-| Hotkeys / Keyboard Shortcuts | **Didukung** | Flutter `Focus` & `KeyEventHandler` |
-| Themes & Accessibility | **Didukung** | Material 3 custom seed, color-blind mode, text scale |
-| **Studio Mode / Multiview / Projector** | **Tidak Didukung** | Arsitektur single preview mobile, tidak ada multi-canvas desktop |
-| **Virtual Camera** | **Tidak Didukung** | Batasan OS Android (memerlukan driver kernel V4L2/UVC host) |
-| **Replay Buffer** | **Tidak Didukung** | Memerlukan ring buffer video memori persisten di luar scope mobile ringan |
-| **Browser Source (CEF / HTML)** | **Tidak Didukung** | Memerlukan Chromium Embedded Framework (terlalu besar untuk APK mobile) |
-| **Plugin & Script System (Lua / Python)** | **Tidak Didukung** | Runtime plugin desktop (libobs DLL/SO) tidak didukung di Android |
-| **NDI Streaming** | **Tidak Didukung** | Tidak ada library NDI SDK stabil untuk arm64 Android dalam batasan ini |
-| **WebSocket API / Remote Control** | **Tidak Didukung** | Belum diimplementasikan untuk remote control OBS desktop |
-| **Multi-source Compositor / Scene Transitions** | **Tidak Didukung** | RootEncoder hanya satu video source aktif (kamera atau layar) + overlay/filter stack |
-| **Multi-destination Simulcast** | **Tidak Didukung** | Memerlukan multi-instance encoder / server splitter tambahan |
-| **Professional Audio Filters (Noise Gate, VST)** | **Tidak Didukung** | Belum ada plugin DSP VST desktop; baru DSP bawaan dasar (echo/noise suppressor) *(pending M1/M2)* |
-
-> Catatan verifikasi: fitur native diverifikasi lewat inspeksi AAR RootEncoder 2.8.2 dan kompilasi CI. Belum diuji di HP/emulator fisik di lingkungan pengembangan ini.
+- **Obsidian Dark Theme & Ergonomic Layout**: Clean, distraction-free interface designed for mobile creators, optimized for quick one-handed adjustments during live broadcasts.
+- **Pro Audio & Video Controls**: 
+  - Audio Bitrate configuration (`64`, `96`, `128`, `160`, `192 kbps`).
+  - Native **Noise Suppressor** and **Acoustic Echo Canceler (AEC)**.
+  - Configurable Framerate (`24`, `30`, `60 FPS`).
+- **Background Foreground Service**: Keeps camera streaming and local recording active even when the app is minimized or the screen is locked.
+- **Secure Keystore Stream Storage**: Stream URLs and private keys are encrypted using AES-GCM backed by the **Android Keystore**, protecting credentials against unauthorized access.
+- **OBS-Style Adaptive Bitrate**: Automatically scales down bitrate on network instability and restores quality once the connection stabilizes.
 
 ---
 
-## Panduan Singkat Penggunaan
+## 📊 Keunggulan & Keterbatasan (Pros & Cons)
 
-1. **Destinasi RTMP**: Masukkan URL server dan stream key Anda di bagian **Output**, atau gunakan tombol preset (YouTube, TikTok, MediaMTX).
-2. **Kamera & Layar**: Pilih apakah ingin menggunakan kamera perangkat atau mengaktifkan **Rekam Layar (Screen Capture)** di pengaturan **Video**.
-3. **Filter Video**: Saat siaran atau rekaman berjalan, buka bagian **Overlay & Filter** untuk menambahkan efek visual (Sepia, Kartun, Blur, dll.) atau Chroma Key.
-4. **Scene**: Atur konfigurasi siaran Anda, lalu tekan **Simpan Scene** untuk merekamnya sebagai preset yang dapat dipanggil kapan saja.
-5. **Rekaman**: Aktifkan **Simpan Rekaman ke File** dan pilih format (`mp4`, `webm`, `flv`, `ts`). Gunakan tombol **Pause/Resume** saat merekam.
-6. **Statistik**: Pantau FPS, bitrate, dropped frames, dan level audio secara real-time melalui kartu **Statistik** saat siaran aktif.
+### Keunggulan (Pros)
+1. **True Background Live Streaming**: Didukung oleh Android Foreground Service (`camera|microphone` & `mediaProjection`), siaran tetap berjalan mulus meskipun layar HP dikunci atau Anda membuka aplikasi lain.
+2. **Keamanan Data (Secure Keystore)**: Tidak seperti aplikasi open-source lain yang menyimpan RTMP URL / Stream Key dalam file `SharedPreferences` plaintext, OpenOBS mengenkripsinya di level perangkat keras menggunakan **Android Keystore**.
+3. **Kontrol Audio Pro**: Dukungan Noise Suppression & Echo Cancellation bawaan meminimalkan distorsi suara saat live di tempat bising.
+4. **Zero-Cost Automated Build**: Dibangun di atas Flutter & CI/CD GitHub Actions untuk menghasilkan APK debug siap unduh secara otomatis di setiap rilis.
+
+### Keterbatasan (Cons)
+1. **Platform Eksklusif Android**: Saat ini arsitektur native encoder (PedroEncoder) berfokus penuh pada optimasi Android. Versi iOS belum didukung.
+2. **Ketergantungan Hardware**: Fitur 60 FPS dan HEVC encoding sangat bergantung pada kapabilitas hardware encoder perangkat Anda (chipset Snapdragon/MediaTek modern sangat direkomendasikan).
+3. **Manajemen Scene Lokal**: Scene disimpan secara lokal di perangkat; belum ada sinkronisasi cloud lintas perangkat (menjaga privasi penuh).
+
+---
+
+## 📸 Contoh Tampilan (UI Mockups)
+
+```
++-----------------------------------+
++ [● LIVE] 00:12:45    2500 kbps    +
++ [ OBS Studio Preview & Camera ]   +
++                                   +
++  [ Mulai Siaran ]  [ Rekam MP4 ]  +
++-----------------------------------+
++ Audio: [ 128 kbps ] [ NS ] [ AEC] +
++ Video: [ 720p 30FPS ] [ HEVC: Off ] +
++ Scene: [ Utama ] [ Wawancara ]    +
++-----------------------------------+
+```
+
+---
+
+## 🛠️ Cara Pakai & Instalasi (How to Use)
+
+### 1. Mengunduh Aplikasi (APK)
+Anda dapat mengunduh file APK debug terbaru secara langsung dari halaman **Releases** repository GitHub ini di bagian tag `latest-apk`.
+
+### 2. Memulai Siaran (Live Streaming)
+1. Buka aplikasi **OpenOBS**.
+2. Masuk ke menu **Pengaturan** (ikon roda gigi/tab bawah).
+3. Masukkan **URL RTMP / Stream Key** dari platform pilihan Anda (YouTube Live, TikTok Live, Twitch, dll.).
+4. Pilih resolusi (720p / 1080p), FPS (30/60), dan bitrate audio sesuai kebutuhan.
+5. Kembali ke layar utama dan ketuk **Mulai Siaran** (atau centang *Rekam MP4* untuk merekam secara lokal bersamaan).
+
+### 3. Panduan Platform (YouTube & TikTok)
+- **YouTube**: Salin *Stream URL* dan *Stream Key* dari YouTube Studio, gabungkan dengan format `rtmp://a.rtmp.youtube.com/live2/STREAM_KEY`.
+- **TikTok**: Gunakan URL RTMP dan Server URL yang disediakan oleh TikTok Live Studio / Creator Center.
+
+---
+
+## 🚀 Panduan Developer & Build Mandiri
+
+Jika Anda ingin merakit APK sendiri melalui mesin lokal atau CI:
+
+```bash
+# Clone repository
+git clone https://github.com/rzzroza/OpenOBS.git
+cd OpenOBS
+
+# Install dependencies
+flutter pub get
+
+# Jalankan test suite
+flutter test
+
+# Build debug APK
+flutter build apk --debug
+```
+
+---
+
+## 📄 Lisensi
+Distribusi terbuka di bawah lisensi MIT. Silakan kembangkan dan modifikasi sesuai kebutuhan penyiaran Anda.

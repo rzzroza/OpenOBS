@@ -47,7 +47,7 @@ class ScreenCaptureService : Service() {
         }
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_camera)
-            .setContentTitle("Open OBS")
+            .setContentTitle("OpenOBS")
             .setContentText("Berbagi layar aktif")
             .setOngoing(true)
             .build()

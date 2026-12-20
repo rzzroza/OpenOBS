@@ -1,5 +1,5 @@
 name: openobs_stream
-description: Camera/mic RTMP capture plugin for Open OBS.
+description: Camera/mic RTMP capture plugin for OpenOBS.
 publish_to: none
 version: 0.1.0
 

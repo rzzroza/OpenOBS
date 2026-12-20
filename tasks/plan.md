@@ -1,6 +1,6 @@
-# Plan OBS-Parity: Open OBS Mobile (5 jam, eksekusi otonom)
+# Plan OBS-Parity: OpenOBS Mobile (5 jam, eksekusi otonom)
 
-Tujuan: mendekatkan Open OBS ke OBS Studio untuk fitur yang benar-benar bisa
+Tujuan: mendekatkan OpenOBS ke OBS Studio untuk fitur yang benar-benar bisa
 dijalankan di arsitektur sekarang (Flutter + RootEncoder 2.8.2), dengan bukti
 verifikasi, bukan janji. Paritas penuh OBS desktop (Qt/libobs, plugin, studio
 mode multi-preview, virtual camera, browser source, scripting) tidak mungkin
@@ -187,7 +187,7 @@ Files: `README.md`, `docs/rtmp-setup-guide.md` bila perlu,
 `docs/ui-mockup.svg`, `docs/ui-mockup.png`, `tasks/todo.md`.
 
 Requirements:
-- Tabel fitur OBS vs status Open OBS: Didukung / Sebagian / Tidak didukung
+- Tabel fitur OBS vs status OpenOBS: Didukung / Sebagian / Tidak didukung
   (alasan arsitektur/Android).
 - Update panduan pengguna singkat untuk fitur baru.
 - Regenerasi mockup SVG + PNG (1080x2340) via ImageMagick.
