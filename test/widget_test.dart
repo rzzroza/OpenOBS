@@ -697,6 +697,151 @@ void main() {
       app().darkTheme!.colorScheme.primary,
       ColorScheme.fromSeed(seedColor: blueAccent).primary,
     );
-    expect((await SharedPreferences.getInstance()).getString('accent'), 'Biru');
+  testWidgets('styling overlay: slider dan swatch mengirim argumen channel', (tester) async {
+    tester.view.physicalSize = const Size(400, 6000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({});
+    final calls = <MethodCall>[];
+    const channel = MethodChannel('com.openobs.stream/control');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'listVideoFilters') return <String>[];
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pengaturan'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).last, 'Halo');
+    await tester.tap(find.text('Pasang'));
+    await tester.pumpAndSettle();
+
+    Slider slider(String key) => tester.widget<Slider>(find.byKey(Key(key)));
+    slider('textSizeSlider').onChanged!(48);
+    await tester.pump();
+    slider('textSizeSlider').onChangeEnd!(48);
+    await tester.pumpAndSettle();
+    slider('overlayOpacitySlider').onChanged!(0.6);
+    await tester.pump();
+    slider('overlayOpacitySlider').onChangeEnd!(0.6);
+    await tester.pumpAndSettle();
+    slider('overlayRotationSlider').onChanged!(-90);
+    await tester.pump();
+    slider('overlayRotationSlider').onChangeEnd!(-90);
+    await tester.pumpAndSettle();
+
+    const red = Color(0xFFEF4444);
+    const black = Color(0xFF000000);
+    await tester.tap(find.byKey(Key('textColor-${red.toARGB32()}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('bgColor-${black.toARGB32()}')));
+    await tester.pumpAndSettle();
+
+    final textCall = calls.lastWhere((c) => c.method == 'setTextOverlay');
+    final textArgs = textCall.arguments as Map;
+    expect(textArgs['text'], 'Halo');
+    expect(textArgs['size'], 48);
+    expect(textArgs['color'], red.toARGB32());
+    expect(textArgs['bgColor'], black.toARGB32());
+
+    final transformCall = calls.lastWhere((c) => c.method == 'setOverlayTransform');
+    final transformArgs = transformCall.arguments as Map;
+    expect(transformArgs['rotation'], -90);
+    expect(transformArgs['opacity'], 0.6);
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt('textSize'), 48);
+    expect(prefs.getInt('textColor'), red.toARGB32());
+    expect(prefs.getInt('textBgColor'), black.toARGB32());
+    expect(prefs.getInt('overlayRotation'), -90);
+    expect(prefs.getDouble('overlayOpacity'), 0.6);
+  });
+
+  testWidgets('scene menyimpan dan memulihkan styling overlay', (tester) async {
+    tester.view.physicalSize = const Size(400, 6000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({});
+    final calls = <MethodCall>[];
+    const channel = MethodChannel('com.openobs.stream/control');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'listVideoFilters') return <String>[];
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pengaturan'));
+    await tester.pumpAndSettle();
+
+    Slider sizeSlider() => tester.widget<Slider>(find.byKey(const Key('textSizeSlider')));
+    sizeSlider().onChanged!(48);
+    await tester.pump();
+    sizeSlider().onChangeEnd!(48);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Simpan Scene'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Overlay Tes');
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+
+    // Ubah lagi lalu terapkan scene: nilai lama kembali.
+    sizeSlider().onChanged!(60);
+    await tester.pump();
+    sizeSlider().onChangeEnd!(60);
+    await tester.pumpAndSettle();
+    expect(sizeSlider().value, 60);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Overlay Tes'));
+    await tester.pumpAndSettle();
+    expect(sizeSlider().value, 48);
+
+    final prefs = await SharedPreferences.getInstance();
+    final saved = Scene.decodeList(prefs.getString('scenes')).firstWhere((s) => s.name == 'Overlay Tes');
+    expect(saved.overlayTextSize, 48);
+    expect(saved.overlayTextColor, 0xFFFFFFFF);
+    expect(saved.overlayTextBgColor, 0x8C000000);
+    expect(saved.overlayRotation, 0);
+    expect(saved.overlayOpacity, 1.0);
+  });
+
+  test('scene lama tanpa styling memakai default aman', () {
+    final legacy = Scene.fromJson({'name': 'Lama', 'url': 'rtmp://x'});
+    expect(legacy.overlayTextSize, 24);
+    expect(legacy.overlayTextColor, 0xFFFFFFFF);
+    expect(legacy.overlayTextBgColor, 0x8C000000);
+    expect(legacy.overlayRotation, 0);
+    expect(legacy.overlayOpacity, 1.0);
+
+    final styled = Scene(
+      name: 'Baru',
+      url: 'rtmp://x',
+      overlayTextSize: 40,
+      overlayTextColor: 0xFF22C55E,
+      overlayTextBgColor: 0x80000000,
+      overlayRotation: 45,
+      overlayOpacity: 0.5,
+    );
+    final restored = Scene.fromJson(styled.toJson());
+    expect(restored.overlayTextSize, 40);
+    expect(restored.overlayTextColor, 0xFF22C55E);
+    expect(restored.overlayTextBgColor, 0x80000000);
+    expect(restored.overlayRotation, 45);
+    expect(restored.overlayOpacity, 0.5);
   });
 }

@@ -109,6 +109,11 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private var overlayFilter: ImageFilterRender? = null
     private var textFilter: TextFilterRender? = null
     private var overlayText = ""
+    private var textSize = 24
+    private var textColor = Color.WHITE
+    private var textBgColor = Color.argb(140, 0, 0, 0)
+    private var overlayRotation = 0
+    private var overlayOpacity = 1f
     private var pendingOverlay: MethodChannel.Result? = null
     private var chromaFilter: ChromaFilterRender? = null
     private var chromaBitmap: Bitmap? = null
@@ -385,7 +390,19 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 result.success(true)
             }
             "setTextOverlay" -> {
-                setTextOverlay(call.argument<String>("text") ?: "")
+                setTextOverlay(
+                    call.argument<String>("text") ?: "",
+                    call.argument<Int>("size"),
+                    // ARGB values above 0x7FFFFFFF arrive as Long, not Int.
+                    call.argument<Number>("color")?.toInt(),
+                    call.argument<Number>("bgColor")?.toInt(),
+                )
+                result.success(true)
+            }
+            "setOverlayTransform" -> {
+                overlayRotation = (call.argument<Int>("rotation") ?: 0).coerceIn(-180, 180)
+                overlayOpacity = (call.argument<Double>("opacity") ?: 1.0).toFloat().coerceIn(0.2f, 1f)
+                rebuildFilterChain()
                 result.success(true)
             }
             "setAudioVolume" -> {
@@ -1210,14 +1227,18 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 filter.setImage(bmp)
                 filter.setScale(overlayScale.toFloat(), overlayScale.toFloat())
                 filter.setPosition(overlayCorner())
+                filter.setRotation(overlayRotation)
+                filter.setAlpha(overlayOpacity)
                 gl.addFilter(filter)
                 overlayFilter = filter
             }
             if (overlayText.isNotBlank()) {
                 val filter = TextFilterRender()
-                filter.setText(overlayText, 24f, Color.WHITE, Color.argb(140, 0, 0, 0), null)
+                filter.setText(overlayText, textSize.toFloat(), textColor, textBgColor, null)
                 filter.setScale(overlayScale.toFloat(), overlayScale.toFloat())
                 filter.setPosition(overlayCorner())
+                filter.setRotation(overlayRotation)
+                filter.setAlpha(overlayOpacity)
                 gl.addFilter(filter)
                 textFilter = filter
             }
@@ -1244,8 +1265,11 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         act.startActivityForResult(Intent.createChooser(intent, "Pilih gambar background"), CHROMA_REQUEST_CODE)
     }
 
-    private fun setTextOverlay(text: String) {
+    private fun setTextOverlay(text: String, size: Int? = null, color: Int? = null, bgColor: Int? = null) {
         overlayText = text
+        size?.let { textSize = it.coerceIn(12, 72) }
+        color?.let { textColor = it }
+        bgColor?.let { textBgColor = it }
         rebuildFilterChain()
     }
 

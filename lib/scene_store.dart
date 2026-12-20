@@ -9,6 +9,11 @@ class Scene {
     this.overlayText = '',
     this.overlayScale = 18,
     this.overlayPosition = 'topRight',
+    this.overlayTextSize = 24,
+    this.overlayTextColor = 0xFFFFFFFF,
+    this.overlayTextBgColor = 0x8C000000,
+    this.overlayRotation = 0,
+    this.overlayOpacity = 1.0,
     this.mirror = false,
     this.chromaSensitivity = 0.8,
     this.volume = 100,
@@ -25,6 +30,11 @@ class Scene {
   final String overlayText;
   final int overlayScale;
   final String overlayPosition;
+  final int overlayTextSize;
+  final int overlayTextColor;
+  final int overlayTextBgColor;
+  final int overlayRotation;
+  final double overlayOpacity;
   final bool mirror;
   final double chromaSensitivity;
   final int volume;
@@ -40,6 +50,11 @@ class Scene {
         'overlayText': overlayText,
         'overlayScale': overlayScale,
         'overlayPosition': overlayPosition,
+        'textSize': overlayTextSize,
+        'textColor': overlayTextColor,
+        'textBgColor': overlayTextBgColor,
+        'rotation': overlayRotation,
+        'opacity': overlayOpacity,
         'mirror': mirror,
         'chroma': chromaSensitivity,
         'volume': volume,
@@ -56,6 +71,11 @@ class Scene {
         overlayText: json['overlayText'] as String? ?? '',
         overlayScale: (json['overlayScale'] as num?)?.toInt() ?? 18,
         overlayPosition: json['overlayPosition'] as String? ?? 'topRight',
+        overlayTextSize: (json['textSize'] as num?)?.toInt() ?? 24,
+        overlayTextColor: (json['textColor'] as num?)?.toInt() ?? 0xFFFFFFFF,
+        overlayTextBgColor: (json['textBgColor'] as num?)?.toInt() ?? 0x8C000000,
+        overlayRotation: (json['rotation'] as num?)?.toInt() ?? 0,
+        overlayOpacity: (json['opacity'] as num?)?.toDouble() ?? 1.0,
         mirror: json['mirror'] as bool? ?? false,
         chromaSensitivity: (json['chroma'] as num?)?.toDouble() ?? 0.8,
         volume: (json['volume'] as num?)?.toInt() ?? 100,

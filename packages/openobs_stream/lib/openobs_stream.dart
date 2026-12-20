@@ -107,8 +107,30 @@ class OpenObsStream {
   }
 
   /// Draws a text overlay on the stream. Empty text removes it.
-  static Future<bool> setTextOverlay(String text) async {
-    final ok = await _channel.invokeMethod<bool>('setTextOverlay', {'text': text});
+  /// Optional [size] (12-72), [color] and [bgColor] (ARGB ints); when
+  /// omitted the native defaults (size 24, white text, dark background) apply.
+  static Future<bool> setTextOverlay(
+    String text, {
+    int? size,
+    int? color,
+    int? bgColor,
+  }) async {
+    final ok = await _channel.invokeMethod<bool>('setTextOverlay', {
+      'text': text,
+      if (size != null) 'size': size.clamp(12, 72),
+      if (color != null) 'color': color,
+      if (bgColor != null) 'bgColor': bgColor,
+    });
+    return ok ?? false;
+  }
+
+  /// Rotates (-180..180 degrees) and fades (0.2..1.0) the logo and text
+  /// overlays together. Applies live.
+  static Future<bool> setOverlayTransform({int rotation = 0, double opacity = 1.0}) async {
+    final ok = await _channel.invokeMethod<bool>('setOverlayTransform', {
+      'rotation': rotation.clamp(-180, 180),
+      'opacity': opacity.clamp(0.2, 1.0),
+    });
     return ok ?? false;
   }
 

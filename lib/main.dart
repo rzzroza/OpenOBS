@@ -39,6 +39,20 @@ Color _getAccent(String name) {
   }
 }
 
+/// Warna cepat untuk teks dan latar overlay (ARGB). Hitam transparan adalah
+/// default latar dari sisi native.
+const _overlayPalette = <Color>[
+  Color(0xFFFFFFFF),
+  Color(0xFF000000),
+  Color(0x8C000000),
+  Color(0xFFEF4444),
+  Color(0xFFF97316),
+  Color(0xFFFACC15),
+  Color(0xFF22C55E),
+  Color(0xFF3B82F6),
+  Color(0xFFA855F7),
+];
+
 /// Card corner radius. Controls use 12.
 const _rCard = 16.0;
 const _rCtl = 12.0;
@@ -283,6 +297,11 @@ class _StudioScreenState extends State<StudioScreen> {
   String _corner = 'topRight';
   int _overlayScale = 18;
   String _overlayText = '';
+  int _textSize = 24;
+  Color _textColor = Colors.white;
+  Color _textBgColor = const Color(0x8C000000);
+  int _overlayRotation = 0;
+  double _overlayOpacity = 1.0;
   int _bitrateKbps = 2500;
   int _actualBitrateKbps = 0;
   Duration _recordFor = Duration.zero;
@@ -396,6 +415,11 @@ class _StudioScreenState extends State<StudioScreen> {
       _corner = prefs.getString('corner') ?? _corner;
       _overlayScale = prefs.getInt('overlayScale') ?? _overlayScale;
       _overlayText = prefs.getString('overlayText') ?? _overlayText;
+      _textSize = prefs.getInt('textSize') ?? _textSize;
+      _textColor = Color(prefs.getInt('textColor') ?? _textColor.toARGB32());
+      _textBgColor = Color(prefs.getInt('textBgColor') ?? _textBgColor.toARGB32());
+      _overlayRotation = prefs.getInt('overlayRotation') ?? _overlayRotation;
+      _overlayOpacity = prefs.getDouble('overlayOpacity') ?? _overlayOpacity;
       _textOverlay.text = _overlayText;
       _bitrateKbps = prefs.getInt('bitrateKbps') ?? _bitrateKbps;
       _hevc = prefs.getBool('hevc') ?? _hevc;
@@ -425,6 +449,11 @@ class _StudioScreenState extends State<StudioScreen> {
     prefs.setString('corner', _corner);
     prefs.setInt('overlayScale', _overlayScale);
     prefs.setString('overlayText', _overlayText);
+    prefs.setInt('textSize', _textSize);
+    prefs.setInt('textColor', _textColor.toARGB32());
+    prefs.setInt('textBgColor', _textBgColor.toARGB32());
+    prefs.setInt('overlayRotation', _overlayRotation);
+    prefs.setDouble('overlayOpacity', _overlayOpacity);
     prefs.setInt('bitrateKbps', _bitrateKbps);
     prefs.setBool('hevc', _hevc);
     prefs.setBool('internalAudio', _internalAudio);
@@ -437,6 +466,95 @@ class _StudioScreenState extends State<StudioScreen> {
     prefs.setDouble('chroma', _chromaSensitivity);
     prefs.setString('recordFormat', _recordingFormat);
     prefs.setString('scenes', Scene.encodeList(_scenes));
+  }
+
+  /// Sends the current text style and overlay transform to the native side.
+  void _pushOverlay() {
+    OpenObsStream.setTextOverlay(
+      _overlayText,
+      size: _textSize,
+      color: _textColor.toARGB32(),
+      bgColor: _textBgColor.toARGB32(),
+    );
+    OpenObsStream.setOverlayTransform(rotation: _overlayRotation, opacity: _overlayOpacity);
+    _saveSettings();
+  }
+
+  Widget _overlaySlider({
+    required String label,
+    required Key sliderKey,
+    required double value,
+    required double min,
+    required double max,
+    int? divisions,
+    required String display,
+    required ValueChanged<double> onChanged,
+    required VoidCallback onChangeEnd,
+  }) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 92,
+          child: Text(label, style: TextStyle(fontSize: 13, color: _hint(context))),
+        ),
+        Expanded(
+          child: Slider(
+            key: sliderKey,
+            value: value,
+            min: min,
+            max: max,
+            divisions: divisions,
+            label: display,
+            onChanged: onChanged,
+            onChangeEnd: (_) => onChangeEnd(),
+          ),
+        ),
+        SizedBox(
+          width: 40,
+          child: Text(display, textAlign: TextAlign.end, style: const TextStyle(fontSize: 12)),
+        ),
+      ],
+    );
+  }
+
+  Widget _overlayColorRow(String label, Color selected, String keyPrefix, ValueChanged<Color> onPick) {
+    final selectedArgb = selected.toARGB32();
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 92,
+            child: Text(label, style: TextStyle(fontSize: 13, color: _hint(context))),
+          ),
+          Expanded(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final c in _overlayPalette)
+                  GestureDetector(
+                    key: Key('$keyPrefix-${c.toARGB32()}'),
+                    onTap: () => onPick(c),
+                    child: Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        color: c,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: c.toARGB32() == selectedArgb ? _effectiveAccent : _cardBorder(context),
+                          width: c.toARGB32() == selectedArgb ? 2.5 : 1,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   void _updateThemeSettings({
@@ -645,7 +763,7 @@ class _StudioScreenState extends State<StudioScreen> {
         }
         OpenObsStream.setMirror(_mirror);
         OpenObsStream.setAdaptiveBitrate(_adaptiveBitrate);
-        OpenObsStream.setTextOverlay(_overlayText);
+        _pushOverlay();
         OpenObsStream.setChromaSensitivity(_chromaSensitivity);
         OpenObsStream.setAudioVolume(_volume);
         OpenObsStream.setAudioMute(_muted);
@@ -842,6 +960,11 @@ class _StudioScreenState extends State<StudioScreen> {
         overlayText: _textOverlay.text.trim(),
         overlayScale: _overlayScale,
         overlayPosition: _corner,
+        overlayTextSize: _textSize,
+        overlayTextColor: _textColor.toARGB32(),
+        overlayTextBgColor: _textBgColor.toARGB32(),
+        overlayRotation: _overlayRotation,
+        overlayOpacity: _overlayOpacity,
         mirror: _mirror,
         chromaSensitivity: _chromaSensitivity,
         volume: _volume,
@@ -899,6 +1022,11 @@ class _StudioScreenState extends State<StudioScreen> {
       _overlayText = scene.overlayText;
       _overlayScale = scene.overlayScale;
       _corner = scene.overlayPosition;
+      _textSize = scene.overlayTextSize;
+      _textColor = Color(scene.overlayTextColor);
+      _textBgColor = Color(scene.overlayTextBgColor);
+      _overlayRotation = scene.overlayRotation;
+      _overlayOpacity = scene.overlayOpacity;
       _mirror = scene.mirror;
       _chromaSensitivity = scene.chromaSensitivity;
       _volume = scene.volume;
@@ -917,7 +1045,16 @@ class _StudioScreenState extends State<StudioScreen> {
       _saveSettings();
       return;
     }
-    await OpenObsStream.setTextOverlay(scene.overlayText);
+    await OpenObsStream.setTextOverlay(
+      scene.overlayText,
+      size: scene.overlayTextSize,
+      color: scene.overlayTextColor,
+      bgColor: scene.overlayTextBgColor,
+    );
+    await OpenObsStream.setOverlayTransform(
+      rotation: scene.overlayRotation,
+      opacity: scene.overlayOpacity,
+    );
     await OpenObsStream.setOverlayScale(scene.overlayScale);
     await OpenObsStream.setOverlayPosition(scene.overlayPosition);
     await OpenObsStream.setMirror(scene.mirror);
@@ -2125,8 +2262,7 @@ class _StudioScreenState extends State<StudioScreen> {
                   ),
                   onSubmitted: (t) {
                     setState(() => _overlayText = t);
-                    OpenObsStream.setTextOverlay(t);
-                    _saveSettings();
+                    _pushOverlay();
                   },
                 ),
               ),
@@ -2140,13 +2276,54 @@ class _StudioScreenState extends State<StudioScreen> {
                 onPressed: () {
                   final t = _textOverlay.text.trim();
                   setState(() => _overlayText = t);
-                  OpenObsStream.setTextOverlay(t);
-                  _saveSettings();
+                  _pushOverlay();
                 },
                 child: const Text('Pasang'),
               ),
             ],
           ),
+          const SizedBox(height: 8),
+          _overlaySlider(
+            label: 'Ukuran Teks',
+            sliderKey: const Key('textSizeSlider'),
+            value: _textSize.toDouble(),
+            min: 12,
+            max: 72,
+            divisions: 60,
+            display: '$_textSize',
+            onChanged: (v) => setState(() => _textSize = v.round()),
+            onChangeEnd: _pushOverlay,
+          ),
+          _overlaySlider(
+            label: 'Opasitas',
+            sliderKey: const Key('overlayOpacitySlider'),
+            value: _overlayOpacity,
+            min: 0.2,
+            max: 1,
+            divisions: 8,
+            display: '${(_overlayOpacity * 100).round()}%',
+            onChanged: (v) => setState(() => _overlayOpacity = v),
+            onChangeEnd: _pushOverlay,
+          ),
+          _overlaySlider(
+            label: 'Rotasi',
+            sliderKey: const Key('overlayRotationSlider'),
+            value: _overlayRotation.toDouble(),
+            min: -180,
+            max: 180,
+            divisions: 72,
+            display: '$_overlayRotation°',
+            onChanged: (v) => setState(() => _overlayRotation = v.round()),
+            onChangeEnd: _pushOverlay,
+          ),
+          _overlayColorRow('Warna Teks', _textColor, 'textColor', (c) {
+            setState(() => _textColor = c);
+            _pushOverlay();
+          }),
+          _overlayColorRow('Warna Latar', _textBgColor, 'bgColor', (c) {
+            setState(() => _textBgColor = c);
+            _pushOverlay();
+          }),
           const Divider(),
           const SizedBox(height: 8),
           Row(
