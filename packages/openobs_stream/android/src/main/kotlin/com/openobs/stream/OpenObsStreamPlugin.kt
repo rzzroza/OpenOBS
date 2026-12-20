@@ -2,6 +2,7 @@ package com.openobs.stream
 
 import android.Manifest
 import android.app.Activity
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -10,6 +11,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
+import android.net.Uri
 import android.os.Build
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -17,6 +19,7 @@ import android.view.View
 import androidx.annotation.RequiresApi
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.pedro.common.ConnectChecker
 import com.pedro.common.VideoCodec
 import com.pedro.encoder.input.gl.render.filters.BaseFilterRender
@@ -289,7 +292,11 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
 
     /** Retries the last stream with a short delay while the user is still live. */
     private fun maybeReconnect(reason: String) {
-        if (!isStreaming || retriesLeft <= 0 || lastUrl.isEmpty()) return
+        if (!isStreaming || lastUrl.isEmpty()) return
+        if (retriesLeft <= 0) {
+            notify("reconnect exhausted")
+            return
+        }
         retriesLeft--
         val attempt = maxRetries - retriesLeft
         notify("reconnecting $attempt/$maxRetries")
@@ -401,6 +408,26 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                     result.error("STOP_FAILED", e.message, null)
                 }
             }
+            "listRecordings" -> {
+                val dir = appContext?.getExternalFilesDir(null)
+                val files = dir
+                    ?.listFiles { f -> f.isFile && f.name.endsWith(".mp4", ignoreCase = true) }
+                    ?.sortedByDescending { it.lastModified() }
+                    ?: emptyList()
+                result.success(
+                    files.map {
+                        mapOf(
+                            "name" to it.name,
+                            "path" to it.absolutePath,
+                            "size" to it.length(),
+                            "modified" to it.lastModified(),
+                        )
+                    }
+                )
+            }
+            "openRecording" -> openRecording(call.argument<String>("path").orEmpty(), result)
+            "shareRecording" -> shareRecording(call.argument<String>("path").orEmpty(), result)
+            "deleteRecording" -> deleteRecording(call.argument<String>("path").orEmpty(), result)
             else -> result.notImplemented()
         }
     }
@@ -719,6 +746,79 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             notify("record: $path")
         } catch (e: Exception) {
             notify("record failed: ${e.message}")
+        }
+    }
+
+    private fun recordingUri(path: String): Uri? {
+        val app = appContext ?: return null
+        val file = File(path)
+        if (!file.exists()) return null
+        return try {
+            FileProvider.getUriForFile(app, "${app.packageName}.openobs.fileprovider", file)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun openRecording(path: String, result: MethodChannel.Result) {
+        val app = appContext
+        val uri = recordingUri(path)
+        if (app == null || uri == null) {
+            result.success(false)
+            return
+        }
+        try {
+            val intent = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "video/mp4")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            app.startActivity(intent)
+            result.success(true)
+        } catch (_: Exception) {
+            result.success(false)
+        }
+    }
+
+    private fun shareRecording(path: String, result: MethodChannel.Result) {
+        val app = appContext
+        val uri = recordingUri(path)
+        if (app == null || uri == null) {
+            result.success(false)
+            return
+        }
+        try {
+            val send = Intent(Intent.ACTION_SEND)
+                .setType("video/mp4")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .setClipData(ClipData.newRawUri("recording", uri))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            app.startActivity(
+                Intent.createChooser(send, "Bagikan rekaman")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            result.success(true)
+        } catch (_: Exception) {
+            result.success(false)
+        }
+    }
+
+    /** Deletes only MP4 files inside the app's external files dir. */
+    private fun deleteRecording(path: String, result: MethodChannel.Result) {
+        val dir = appContext?.getExternalFilesDir(null)
+        if (dir == null || path.isEmpty()) {
+            result.success(false)
+            return
+        }
+        try {
+            val file = File(path).canonicalFile
+            val root = dir.canonicalFile
+            val inside = file.path.startsWith(root.path + File.separator)
+            val ok = inside &&
+                file.isFile &&
+                file.name.endsWith(".mp4", ignoreCase = true) &&
+                file.delete()
+            result.success(ok)
+        } catch (_: Exception) {
+            result.success(false)
         }
     }
 

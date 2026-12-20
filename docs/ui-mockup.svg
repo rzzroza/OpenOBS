@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="2340" viewBox="0 0 1080 2340">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#181818"/>
+      <stop offset="1" stop-color="#0F0F0F"/>
+    </linearGradient>
+    <linearGradient id="vu" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#38BDF8"/>
+      <stop offset="1" stop-color="#4ADE80"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1080" height="2340" fill="url(#bg)"/>
+
+  <!-- App bar -->
+  <rect x="0" y="0" width="1080" height="110" fill="#181818"/>
+  <circle cx="64" cy="56" r="9" fill="#38BDF8"/>
+  <text x="88" y="68" font-family="DejaVu Sans" font-size="34" font-weight="bold" fill="#FFFFFF">Open OBS</text>
+  <circle cx="1012" cy="56" r="19" fill="none" stroke="#FFFFFF" stroke-opacity="0.54" stroke-width="2.5"/>
+  <text x="1012" y="67" font-family="DejaVu Sans" font-size="26" font-weight="bold" fill="#FFFFFF" fill-opacity="0.54" text-anchor="middle">?</text>
+
+  <!-- Preview (live, red border + glow) -->
+  <rect x="30" y="134" width="1020" height="579" rx="38" fill="none" stroke="#EF4444" stroke-opacity="0.14" stroke-width="14"/>
+  <rect x="36" y="140" width="1008" height="567" rx="32" fill="#000000" stroke="#EF4444" stroke-width="4"/>
+  <text x="540" y="430" font-family="DejaVu Sans" font-size="20" letter-spacing="3" fill="#FFFFFF" fill-opacity="0.16" text-anchor="middle">PREVIEW KAMERA</text>
+  <rect x="60" y="164" width="170" height="44" rx="10" fill="#EF4444"/>
+  <text x="74" y="194" font-family="DejaVu Sans" font-size="20" font-weight="bold" fill="#FFFFFF">LIVE 00:42</text>
+
+  <!-- Aspect ratio chips + safe-area guide toggle -->
+  <rect x="36" y="735" width="110" height="48" rx="24" fill="#38BDF8"/>
+  <text x="91" y="767" font-family="DejaVu Sans" font-size="22" fill="#0B0B0B" text-anchor="middle">16:9</text>
+  <rect x="158" y="735" width="110" height="48" rx="24" fill="#1E1E1E" stroke="#2D2D2D"/>
+  <text x="213" y="767" font-family="DejaVu Sans" font-size="22" fill="#FFFFFF" fill-opacity="0.6" text-anchor="middle">9:16</text>
+  <rect x="280" y="735" width="96" height="48" rx="24" fill="#1E1E1E" stroke="#2D2D2D"/>
+  <text x="328" y="767" font-family="DejaVu Sans" font-size="22" fill="#FFFFFF" fill-opacity="0.6" text-anchor="middle">1:1</text>
+  <g stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="2.5" fill="none">
+    <rect x="836" y="742" width="14" height="14" rx="2"/>
+    <rect x="856" y="742" width="14" height="14" rx="2"/>
+    <rect x="836" y="762" width="14" height="14" rx="2"/>
+    <rect x="856" y="762" width="14" height="14" rx="2"/>
+  </g>
+  <text x="1044" y="766" font-family="DejaVu Sans" font-size="20" fill="#FFFFFF" fill-opacity="0.6" text-anchor="end">Frame preview</text>
+
+  <!-- Status strip -->
+  <rect x="36" y="815" width="1008" height="88" rx="24" fill="#1E1E1E" stroke="#2D2D2D"/>
+  <circle cx="76" cy="859" r="8" fill="#4ADE80"/>
+  <text x="100" y="870" font-family="DejaVu Sans" font-size="28" fill="#4ADE80">connected</text>
+  <text x="1016" y="870" font-family="DejaVu Sans Mono" font-size="24" fill="#FFFFFF" fill-opacity="0.6" text-anchor="end">60fps 0d</text>
+
+  <!-- Primary CTA: only one big accent while idle -->
+  <rect x="36" y="930" width="1008" height="104" rx="24" fill="#EF4444"/>
+  <text x="540" y="995" font-family="DejaVu Sans" font-size="32" font-weight="bold" fill="#FFFFFF" text-anchor="middle">Mulai Siaran</text>
+
+  <!-- Quick actions -->
+  <rect x="36" y="1064" width="325" height="84" rx="24" fill="none" stroke="#3A3A3A" stroke-width="2"/>
+  <text x="198" y="1116" font-family="DejaVu Sans" font-size="24" fill="#FFFFFF" text-anchor="middle">Flip Kamera</text>
+  <rect x="377" y="1064" width="325" height="84" rx="24" fill="none" stroke="#3A3A3A" stroke-width="2"/>
+  <text x="539" y="1116" font-family="DejaVu Sans" font-size="24" fill="#FFFFFF" text-anchor="middle">Logo</text>
+  <rect x="718" y="1064" width="326" height="84" rx="24" fill="none" stroke="#3A3A3A" stroke-width="2"/>
+  <text x="881" y="1116" font-family="DejaVu Sans" font-size="24" fill="#FFFFFF" text-anchor="middle">Rekaman</text>
+
+  <!-- Collapsed settings tile -->
+  <rect x="36" y="1188" width="1008" height="116" rx="24" fill="#1E1E1E" stroke="#2D2D2D"/>
+  <g stroke="#38BDF8" stroke-width="3" stroke-linecap="round">
+    <line x1="60" y1="1230" x2="100" y2="1230"/>
+    <line x1="60" y1="1246" x2="100" y2="1246"/>
+    <line x1="60" y1="1262" x2="100" y2="1262"/>
+  </g>
+  <circle cx="72" cy="1230" r="6" fill="#38BDF8"/>
+  <circle cx="88" cy="1246" r="6" fill="#38BDF8"/>
+  <circle cx="76" cy="1262" r="6" fill="#38BDF8"/>
+  <text x="128" y="1240" font-family="DejaVu Sans" font-size="28" font-weight="bold" fill="#FFFFFF">Pengaturan</text>
+  <text x="128" y="1274" font-family="DejaVu Sans" font-size="20" fill="#FFFFFF" fill-opacity="0.6">Destinasi, video, audio, overlay</text>
+  <polyline points="982,1250 998,1234 1014,1250" fill="none" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- Expanded: Destinasi & Koneksi -->
+  <rect x="36" y="1352" width="22" height="22" rx="6" fill="#38BDF8"/>
+  <text x="72" y="1372" font-family="DejaVu Sans" font-size="24" font-weight="bold" letter-spacing="2" fill="#FFFFFF" fill-opacity="0.7">DESTINASI &amp; KONEKSI</text>
+  <rect x="36" y="1396" width="1008" height="548" rx="32" fill="#1E1E1E" stroke="#2D2D2D"/>
+  <rect x="68" y="1428" width="944" height="150" rx="24" fill="#141414" stroke="#2E2E2E"/>
+  <text x="92" y="1466" font-family="DejaVu Sans" font-size="20" fill="#38BDF8">URL Server / Stream Key</text>
+  <text x="92" y="1508" font-family="DejaVu Sans Mono" font-size="24" fill="#FFFFFF">rtmp://a.rtmp.youtube.com/live2/</text>
+  <text x="92" y="1546" font-family="DejaVu Sans" font-size="18" fill="#FFFFFF" fill-opacity="0.6">Dukung RTMP, RTMPS, SRT, RTSP. Kosongkan untuk rekam lokal.</text>
+
+  <!-- Preset chips -->
+  <rect x="68" y="1600" width="150" height="52" rx="26" fill="#2A2A2A"/>
+  <text x="143" y="1635" font-family="DejaVu Sans" font-size="20" fill="#FFFFFF" text-anchor="middle">YouTube</text>
+  <rect x="230" y="1600" width="130" height="52" rx="26" fill="#2A2A2A"/>
+  <text x="295" y="1635" font-family="DejaVu Sans" font-size="20" fill="#FFFFFF" text-anchor="middle">TikTok</text>
+  <rect x="372" y="1600" width="160" height="52" rx="26" fill="#2A2A2A"/>
+  <text x="452" y="1635" font-family="DejaVu Sans" font-size="20" fill="#FFFFFF" text-anchor="middle">MediaMTX</text>
+
+  <!-- Auto-reconnect -->
+  <text x="68" y="1722" font-family="DejaVu Sans" font-size="26" fill="#FFFFFF">Auto-Reconnect</text>
+  <text x="68" y="1754" font-family="DejaVu Sans" font-size="19" fill="#FFFFFF" fill-opacity="0.6">Otomatis coba sambung ulang 3x jika terputus</text>
+  <rect x="944" y="1700" width="68" height="36" rx="18" fill="#38BDF8"/>
+  <circle cx="994" cy="1718" r="14" fill="#FFFFFF"/>
+
+  <line x1="68" y1="1790" x2="976" y2="1790" stroke="#2A2A2A" stroke-width="2"/>
+
+  <!-- Quality + bitrate -->
+  <text x="68" y="1840" font-family="DejaVu Sans" font-size="24" fill="#FFFFFF">Kualitas Resolusi</text>
+  <rect x="860" y="1810" width="116" height="48" rx="24" fill="#262626"/>
+  <text x="918" y="1842" font-family="DejaVu Sans" font-size="22" fill="#FFFFFF" text-anchor="middle">720p</text>
+  <text x="68" y="1920" font-family="DejaVu Sans" font-size="22" fill="#FFFFFF" fill-opacity="0.6">Bitrate</text>
+  <rect x="180" y="1912" width="640" height="8" rx="4" fill="#2A2A2A"/>
+  <rect x="180" y="1912" width="352" height="8" rx="4" fill="url(#vu)"/>
+  <circle cx="532" cy="1916" r="16" fill="#38BDF8"/>
+  <text x="976" y="1926" font-family="DejaVu Sans Mono" font-size="22" fill="#38BDF8" text-anchor="end">2500 k</text>
+
+  <!-- Sumber & Video -->
+  <rect x="36" y="1998" width="22" height="22" rx="6" fill="#38BDF8"/>
+  <text x="72" y="2018" font-family="DejaVu Sans" font-size="24" font-weight="bold" letter-spacing="2" fill="#FFFFFF" fill-opacity="0.7">SUMBER &amp; VIDEO</text>
+  <rect x="36" y="2042" width="1008" height="270" rx="32" fill="#1E1E1E" stroke="#2D2D2D"/>
+  <text x="68" y="2098" font-family="DejaVu Sans" font-size="24" fill="#FFFFFF">Rekam Layar (Screen Capture)</text>
+  <text x="68" y="2128" font-family="DejaVu Sans" font-size="18" fill="#FFFFFF" fill-opacity="0.6">Siarkan layar HP alih-alih kamera</text>
+  <rect x="944" y="2074" width="68" height="36" rx="18" fill="#333333"/>
+  <circle cx="962" cy="2092" r="14" fill="#9E9E9E"/>
+  <line x1="68" y1="2160" x2="976" y2="2160" stroke="#2A2A2A" stroke-width="2"/>
+  <text x="68" y="2214" font-family="DejaVu Sans" font-size="24" fill="#FFFFFF">Simpan Rekaman ke File MP4</text>
+  <text x="68" y="2244" font-family="DejaVu Sans" font-size="18" fill="#FFFFFF" fill-opacity="0.6">Simpan salinan lokal bersamaan dengan siaran</text>
+  <rect x="944" y="2190" width="68" height="36" rx="18" fill="#38BDF8"/>
+  <circle cx="994" cy="2208" r="14" fill="#FFFFFF"/>
+</svg>

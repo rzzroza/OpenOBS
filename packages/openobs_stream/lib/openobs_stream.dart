@@ -150,4 +150,30 @@ class OpenObsStream {
     final ok = await _channel.invokeMethod<bool>('stop');
     return ok ?? false;
   }
+
+  /// Lists saved MP4 recordings (newest first) as maps with
+  /// name, path, size (bytes) and modified (ms since epoch).
+  static Future<List<Map<String, Object?>>> listRecordings() async {
+    final res = await _channel.invokeMethod<List<dynamic>>('listRecordings') ?? const [];
+    return res.map((e) => (e as Map).cast<String, Object?>()).toList();
+  }
+
+  /// Opens a recording in the system video player.
+  static Future<bool> openRecording(String path) async {
+    final ok = await _channel.invokeMethod<bool>('openRecording', {'path': path});
+    return ok ?? false;
+  }
+
+  /// Shares a recording via the system share sheet.
+  static Future<bool> shareRecording(String path) async {
+    final ok = await _channel.invokeMethod<bool>('shareRecording', {'path': path});
+    return ok ?? false;
+  }
+
+  /// Deletes a recording file. Only files inside the app's recordings
+  /// directory are accepted by the native side.
+  static Future<bool> deleteRecording(String path) async {
+    final ok = await _channel.invokeMethod<bool>('deleteRecording', {'path': path});
+    return ok ?? false;
+  }
 }
