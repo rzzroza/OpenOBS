@@ -139,6 +139,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private var retriesLeft = 0
     private var lastUrl = ""
     private val statsHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var statsRun: Runnable? = null
     private var lastSentFrames = 0L
     private var lastStatsAt = 0L
@@ -275,6 +276,10 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         appContext = binding.applicationContext
         channel = MethodChannel(binding.binaryMessenger, "com.openobs.stream/control")
         channel.setMethodCallHandler(this)
+        StreamForegroundService.onStopRequested = {
+            val error = stopStreamInternal()
+            notify(if (error == null) "stopped" else "stop error: $error")
+        }
         binding.platformViewRegistry.registerViewFactory(
             "com.openobs.stream/preview",
             PreviewFactory(),
@@ -282,6 +287,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        StreamForegroundService.onStopRequested = null
         channel.setMethodCallHandler(null)
         appContext = null
     }
@@ -314,7 +320,12 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     }
 
     private fun notify(status: String) {
-        activity?.runOnUiThread { channel.invokeMethod("status", status) }
+        mainHandler.post {
+            try {
+                if (::channel.isInitialized) channel.invokeMethod("status", status)
+            } catch (_: Exception) {
+            }
+        }
     }
 
     private val checker = object : ConnectChecker {
@@ -429,6 +440,23 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 updateAudioMute()
                 result.success(true)
             }
+            "secureSave" -> {
+                val ctx = appContext
+                val name = call.argument<String>("name").orEmpty()
+                val value = call.argument<String>("value").orEmpty()
+                result.success(ctx != null && name.isNotEmpty() && SecurePrefs.save(ctx, name, value))
+            }
+            "secureLoad" -> {
+                val ctx = appContext
+                val name = call.argument<String>("name").orEmpty()
+                result.success(if (ctx == null || name.isEmpty()) null else SecurePrefs.load(ctx, name))
+            }
+            "secureDelete" -> {
+                val ctx = appContext
+                val name = call.argument<String>("name").orEmpty()
+                if (ctx != null && name.isNotEmpty()) SecurePrefs.delete(ctx, name)
+                result.success(true)
+            }
             "setOverlayPosition" -> {
                 overlayCorner = call.argument<String>("corner") ?: "topRight"
                 rebuildFilterChain()
@@ -461,35 +489,8 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             }
             "listVideoFilters" -> result.success(videoFilterNames.toList())
             "stop" -> {
-                try {
-                    isStreaming = false
-                    retriesLeft = 0
-                    stopStats()
-                    rmsLevel = 0f
-                    keepScreenOn(false)
-                    recordingPaused = false
-                    stream?.let {
-                        if (it.isRecording || recordingPaused) it.stopRecord()
-                        if (it.isStreaming) it.stopStream() else if (it.isOnPreview) it.stopPreview()
-                        it.release()
-                    }
-                    stream = null
-                    prepared = false
-                    cameraSource = null
-                    micSource = null
-                    internalSource = null
-                    overlayFilter = null
-                    textFilter = null
-                    chromaFilter = null
-                    videoFilterNames.clear()
-                    videoFilterRenders.clear()
-                    if (screenActive) stopScreenProjection()
-                    screenActive = false
-                    notify("stats: fps=0 dropped=0 level=0")
-                    result.success(true)
-                } catch (e: Exception) {
-                    result.error("STOP_FAILED", e.message, null)
-                }
+                val error = stopStreamInternal()
+                if (error == null) result.success(true) else result.error("STOP_FAILED", error, null)
             }
             "listRecordings" -> {
                 val dir = appContext?.getExternalFilesDir(null)
@@ -679,6 +680,11 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 startStats()
                 keepScreenOn(true)
                 if (recordRequested) startRecording(s, ctx)
+                try {
+                    if (url.isNotEmpty() || recordRequested) StreamForegroundService.start(ctx)
+                } catch (_: Exception) {
+                    // Foreground service opsional: streaming tetap jalan tanpanya.
+                }
             }
             result.success(true)
         } catch (e: Exception) {
@@ -1170,6 +1176,44 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         }
         mediaProjection = null
         appContext?.stopService(Intent(appContext, ScreenCaptureService::class.java))
+    }
+
+    /**
+     * Stops the stream, the recording and the foreground service.
+     * Returns an error message, or null on success.
+     */
+    private fun stopStreamInternal(): String? {
+        return try {
+            isStreaming = false
+            retriesLeft = 0
+            stopStats()
+            rmsLevel = 0f
+            keepScreenOn(false)
+            stream?.let {
+                val wasPaused = recordingPaused
+                recordingPaused = false
+                if (it.isRecording || wasPaused) it.stopRecord()
+                if (it.isStreaming) it.stopStream() else if (it.isOnPreview) it.stopPreview()
+                it.release()
+            }
+            stream = null
+            prepared = false
+            cameraSource = null
+            micSource = null
+            internalSource = null
+            overlayFilter = null
+            textFilter = null
+            chromaFilter = null
+            videoFilterNames.clear()
+            videoFilterRenders.clear()
+            if (screenActive) stopScreenProjection()
+            screenActive = false
+            appContext?.let { StreamForegroundService.stop(it) }
+            notify("stats: fps=0 dropped=0 level=0")
+            null
+        } catch (e: Exception) {
+            e.message ?: "stop failed"
+        }
     }
 
     private fun flipCamera(result: MethodChannel.Result) {
