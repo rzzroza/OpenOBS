@@ -218,6 +218,36 @@ class OpenObsStream {
     return ok ?? false;
   }
 
+  /// Encrypts [value] with an AES-GCM key held in the Android Keystore and
+  /// stores it under [name]. Returns false when the device cannot do it.
+  static Future<bool> secureSave(String name, String value) async {
+    try {
+      final ok = await _channel.invokeMethod<bool>('secureSave', {'name': name, 'value': value});
+      return ok ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Reads a value written by [secureSave]. Null when missing or unreadable.
+  static Future<String?> secureLoad(String name) async {
+    try {
+      final value = await _channel.invokeMethod<Object?>('secureLoad', {'name': name});
+      return value is String ? value : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Removes a [secureSave] entry.
+  static Future<void> secureDelete(String name) async {
+    try {
+      await _channel.invokeMethod<bool>('secureDelete', {'name': name});
+    } catch (_) {
+      // Best effort: nothing to do when the platform side is unavailable.
+    }
+  }
+
   static Future<bool> stop() async {
     final ok = await _channel.invokeMethod<bool>('stop');
     return ok ?? false;

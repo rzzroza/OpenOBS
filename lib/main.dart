@@ -463,12 +463,22 @@ class _StudioScreenState extends State<StudioScreen> {
       }
       _scenes = Scene.decodeList(prefs.getString('scenes'));
     });
+    // Stream URL/key lives in Keystore-backed storage, not plaintext prefs.
+    final storedUrl = await OpenObsStream.secureLoad('streamUrl');
+    if (!mounted) return;
+    if (storedUrl != null && storedUrl.isNotEmpty) {
+      setState(() => _url.text = storedUrl);
+    } else if (_url.text.trim().isNotEmpty) {
+      final migrated = await OpenObsStream.secureSave('streamUrl', _url.text.trim());
+      if (migrated) await prefs.remove('url');
+    }
   }
 
   void _saveSettings() {
     final prefs = _prefs;
     if (prefs == null) return;
-    prefs.setString('url', _url.text.trim());
+    // Never write the stream URL/key to plaintext prefs.
+    OpenObsStream.secureSave('streamUrl', _url.text.trim());
     prefs.setInt('quality', _quality.index);
     prefs.setBool('filters', _filters);
     prefs.setBool('record', _record);

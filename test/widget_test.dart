@@ -1094,4 +1094,62 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(Scene.decodeList(prefs.getString('scenes')).map((s) => s.name).toList(), ['Aman']);
   });
+
+  testWidgets('stream URL dimigrasi dari prefs ke secure storage', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({'url': 'rtmp://lama/live'});
+    final calls = <MethodCall>[];
+    const channel = MethodChannel('com.openobs.stream/control');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'listVideoFilters') return <String>[];
+      if (call.method == 'secureLoad') return null;
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+
+    expect(
+      calls.any((c) =>
+          c.method == 'secureSave' &&
+          (c.arguments as Map)['name'] == 'streamUrl' &&
+          (c.arguments as Map)['value'] == 'rtmp://lama/live'),
+      isTrue,
+    );
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('url'), isNull, reason: 'stream key jangan tersisa di plaintext');
+  });
+
+  testWidgets('stream URL dipulihkan dari secure storage', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({});
+    const channel = MethodChannel('com.openobs.stream/control');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'listVideoFilters') return <String>[];
+      if (call.method == 'secureLoad') return 'rtmp://aman/rahasia';
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pengaturan'));
+    await tester.pumpAndSettle();
+
+    final field = tester.widget<TextField>(
+      find.byWidgetPredicate((w) =>
+          w is TextField && w.decoration?.labelText == 'URL Server / Stream Key'),
+    );
+    expect(field.controller?.text, 'rtmp://aman/rahasia');
+  });
 }
