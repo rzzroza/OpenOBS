@@ -284,6 +284,9 @@ class _StudioScreenState extends State<StudioScreen> {
   int _overlayScale = 18;
   String _overlayText = '';
   int _bitrateKbps = 2500;
+  int _actualBitrateKbps = 0;
+  Duration _recordFor = Duration.zero;
+  int _recordingBytes = 0;
   bool _hevc = false;
   bool _internalAudio = false;
   bool _mirror = false;
@@ -367,6 +370,8 @@ class _StudioScreenState extends State<StudioScreen> {
             _stats = status;
           }
         } else if (status.startsWith('bitrate:')) {
+          final kbps = RegExp(r'bitrate:\s*(\d+)').firstMatch(status);
+          _actualBitrateKbps = int.tryParse(kbps?.group(1) ?? '') ?? _actualBitrateKbps;
           _stats = status;
         } else {
           _status = status;
@@ -462,9 +467,29 @@ class _StudioScreenState extends State<StudioScreen> {
   void _startTicker() {
     _ticker?.cancel();
     _liveFor = Duration.zero;
+    _recordFor = Duration.zero;
+    _recordingBytes = 0;
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() => _liveFor += const Duration(seconds: 1));
+      if (!mounted) return;
+      setState(() {
+        _liveFor += const Duration(seconds: 1);
+        if (_record && !_paused) _recordFor += const Duration(seconds: 1);
+        if (_record && _recordPath.isNotEmpty) {
+          try {
+            final file = File(_recordPath);
+            if (file.existsSync()) _recordingBytes = file.lengthSync();
+          } catch (_) {
+            // File can rotate or vanish mid-session; keep the last known size.
+          }
+        }
+      });
     });
+  }
+
+  static String _fmtBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 
   static String _fmt(Duration d) {
@@ -671,6 +696,9 @@ class _StudioScreenState extends State<StudioScreen> {
           _paused = false;
           _fps = 0;
           _dropped = 0;
+          _actualBitrateKbps = 0;
+          _recordFor = Duration.zero;
+          _recordingBytes = 0;
           _videoFilters.clear();
         });
       }
@@ -1270,6 +1298,10 @@ class _StudioScreenState extends State<StudioScreen> {
                 _quickRow(),
                 const SizedBox(height: 10),
                 _scenesRow(context),
+                if (_live) ...[
+                  const SizedBox(height: 12),
+                  _statsCard(context),
+                ],
               ];
               if (!wide) {
                 return ListView(
@@ -1459,17 +1491,58 @@ class _StudioScreenState extends State<StudioScreen> {
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
-          if (_live) ...[
-            const SizedBox(width: 8),
-            Text(
-              '${_fps}fps ${_dropped}d',
-              style: TextStyle(
-                fontSize: 12,
-                color: _hint(context),
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statsCard(BuildContext context) {
+    final recording = _record;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SectionHeader(title: 'Statistik', icon: Icons.monitor_heart_rounded),
+        const SizedBox(height: 8),
+        _SettingsCard(
+          children: [
+            _statRow(context, 'Durasi Sesi', _fmt(_liveFor)),
+            const Divider(),
+            _statRow(context, 'Bitrate', '${_actualBitrateKbps > 0 ? _actualBitrateKbps : _bitrateKbps} kbps'),
+            const Divider(),
+            _statRow(context, 'FPS', '$_fps'),
+            const Divider(),
+            _statRow(context, 'Dropped Frames', '$_dropped'),
+            const Divider(),
+            ValueListenableBuilder<int>(
+              valueListenable: _level,
+              builder: (context, level, _) => _statRow(context, 'Level dB', '${_levelToDb(level).toStringAsFixed(1)} dB'),
             ),
+            const Divider(),
+            _statRow(context, 'Durasi Rekaman', recording ? _fmt(_recordFor) : '-'),
+            const Divider(),
+            _statRow(context, 'Ukuran Rekaman', recording ? _fmtBytes(_recordingBytes) : '-'),
           ],
+        ),
+      ],
+    );
+  }
+
+  Widget _statRow(BuildContext context, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: TextStyle(fontSize: 13, color: _hint(context)))),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              fontFamily: 'monospace',
+              color: _effectiveAccent,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
         ],
       ),
     );
@@ -1668,82 +1741,102 @@ class _StudioScreenState extends State<StudioScreen> {
 
   List<Widget> _settingsCards(BuildContext context) {
     return [
-      const _SectionHeader(title: 'Tampilan & Aksesibilitas', icon: Icons.palette_rounded),
+      const _SectionHeader(title: 'Video', icon: Icons.videocam_rounded),
       const SizedBox(height: 8),
       _SettingsCard(
         children: [
-          Row(
-            children: [
-              const Expanded(child: Text('Mode Tema', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
-              DropdownButton<ThemeMode>(
-                value: widget.themeMode,
-                underline: const SizedBox.shrink(),
-                dropdownColor: _cardBg(context),
-                items: const [
-                  DropdownMenuItem(value: ThemeMode.dark, child: Text('Gelap', style: TextStyle(fontSize: 13))),
-                  DropdownMenuItem(value: ThemeMode.light, child: Text('Terang', style: TextStyle(fontSize: 13))),
-                  DropdownMenuItem(value: ThemeMode.system, child: Text('Sistem', style: TextStyle(fontSize: 13))),
-                ],
-                onChanged: (m) {
-                  if (m != null) _updateThemeSettings(themeMode: m);
-                },
-              ),
-            ],
-          ),
-          const Divider(),
-          Row(
-            children: [
-              const Expanded(child: Text('Warna Aksen', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
-              DropdownButton<String>(
-                value: widget.accentName,
-                underline: const SizedBox.shrink(),
-                dropdownColor: _cardBg(context),
-                items: const [
-                  DropdownMenuItem(value: 'Merah', child: Text('Merah', style: TextStyle(fontSize: 13))),
-                  DropdownMenuItem(value: 'Biru', child: Text('Biru', style: TextStyle(fontSize: 13))),
-                  DropdownMenuItem(value: 'Hijau', child: Text('Hijau', style: TextStyle(fontSize: 13))),
-                  DropdownMenuItem(value: 'Ungu', child: Text('Ungu', style: TextStyle(fontSize: 13))),
-                  DropdownMenuItem(value: 'Oranye', child: Text('Oranye', style: TextStyle(fontSize: 13))),
-                ],
-                onChanged: (a) {
-                  if (a != null) _updateThemeSettings(accentName: a);
-                },
-              ),
-            ],
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Rekam Layar (Screen Capture)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            subtitle: Text('Siarkan layar HP alih-alih kamera depan/belakang', style: TextStyle(fontSize: 11, color: _hint(context))),
+            value: _screen,
+            onChanged: (v) => setState(() {
+              _screen = v;
+              _saveSettings();
+            }),
           ),
           const Divider(),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Mode Buta Warna', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            subtitle: Text('Ganti status hijau/merah dengan biru/oranye kontras tinggi', style: TextStyle(fontSize: 11, color: _hint(context))),
-            value: widget.colorBlind,
-            onChanged: (v) => _updateThemeSettings(colorBlind: v),
+            title: const Text('Encoder HEVC (H.265)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            subtitle: Text('Kompresi tinggi, hemat bandwidth (opsional)', style: TextStyle(fontSize: 11, color: _hint(context))),
+            value: _hevc,
+            onChanged: (v) => setState(() {
+              _hevc = v;
+              _saveSettings();
+            }),
           ),
           const Divider(),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Mirror Preview Kamera', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            subtitle: Text('Cerminkan tampilan preview (hasil akhir tetap normal)', style: TextStyle(fontSize: 11, color: _hint(context))),
+            value: _mirror,
+            onChanged: (v) {
+              setState(() => _mirror = v);
+              OpenObsStream.setMirror(v);
+              _saveSettings();
+            },
+          ),
+          const Divider(),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Kunci Posisi Landscape', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            value: _lockLandscape,
+            onChanged: (v) => setState(() {
+              _lockLandscape = v;
+              _saveSettings();
+            }),
+          ),
+          const SizedBox(height: 8),
           Row(
             children: [
-              const Text('Skala Teks', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+              const Expanded(child: Text('Kualitas Resolusi', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
+              DropdownButton<QualityPreset>(
+                value: _quality,
+                underline: const SizedBox.shrink(),
+                dropdownColor: _cardBg(context),
+                items: [
+                  for (final q in QualityPreset.all)
+                    DropdownMenuItem(value: q, child: Text(q.label, style: const TextStyle(fontSize: 13))),
+                ],
+                onChanged: (q) {
+                  if (q != null) {
+                    setState(() {
+                      _quality = q;
+                      _bitrateKbps = q.bitrate ~/ 1024;
+                    });
+                    _saveSettings();
+                  }
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Text('Bitrate', style: TextStyle(fontSize: 13, color: _hint(context))),
               const SizedBox(width: 12),
               Expanded(
                 child: Slider(
-                  value: widget.textScale,
-                  min: 0.9,
-                  max: 1.3,
-                  divisions: 4,
-                  label: '${widget.textScale.toStringAsFixed(1)}x',
-                  onChanged: (v) => _updateThemeSettings(textScale: v),
+                  value: _bitrateKbps.toDouble().clamp(500, 8000).toDouble(),
+                  min: 500,
+                  max: 8000,
+                  divisions: 30,
+                  onChanged: (v) => setState(() => _bitrateKbps = v.round()),
+                  onChangeEnd: (_) => _saveSettings(),
                 ),
               ),
               SizedBox(
-                width: 48,
-                child: Text('${widget.textScale.toStringAsFixed(1)}x', style: TextStyle(fontSize: 12, fontFamily: 'monospace', color: _effectiveAccent)),
+                width: 54,
+                child: Text('$_bitrateKbps k', style: TextStyle(fontSize: 12, fontFamily: 'monospace', color: _effectiveAccent)),
               ),
             ],
           ),
         ],
       ),
       const SizedBox(height: 20),
-      const _SectionHeader(title: 'Destinasi & Koneksi', icon: Icons.hub_rounded),
+      const _SectionHeader(title: 'Output', icon: Icons.output_rounded),
       const SizedBox(height: 8),
       _SettingsCard(
         children: [
@@ -1773,34 +1866,6 @@ class _StudioScreenState extends State<StudioScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Auto-Reconnect', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            subtitle: Text('Otomatis coba sambung ulang 3x jika terputus', style: TextStyle(fontSize: 11, color: _hint(context))),
-            value: _reconnect,
-            onChanged: (v) => setState(() {
-              _reconnect = v;
-              _saveSettings();
-            }),
-          ),
-        ],
-      ),
-      const SizedBox(height: 20),
-      const _SectionHeader(title: 'Sumber & Video', icon: Icons.videocam_rounded),
-      const SizedBox(height: 8),
-      _SettingsCard(
-        children: [
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Rekam Layar (Screen Capture)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            subtitle: Text('Siarkan layar HP alih-alih kamera depan/belakang', style: TextStyle(fontSize: 11, color: _hint(context))),
-            value: _screen,
-            onChanged: (v) => setState(() {
-              _screen = v;
-              _saveSettings();
-            }),
-          ),
-          const Divider(),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Simpan Rekaman ke File', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
@@ -1868,95 +1933,6 @@ class _StudioScreenState extends State<StudioScreen> {
           const Divider(),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Encoder HEVC (H.265)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            subtitle: Text('Kompresi tinggi, hemat bandwidth (opsional)', style: TextStyle(fontSize: 11, color: _hint(context))),
-            value: _hevc,
-            onChanged: (v) => setState(() {
-              _hevc = v;
-              _saveSettings();
-            }),
-          ),
-          const Divider(),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Mirror Preview Kamera', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            subtitle: Text('Cerminkan tampilan preview (hasil akhir tetap normal)', style: TextStyle(fontSize: 11, color: _hint(context))),
-            value: _mirror,
-            onChanged: (v) {
-              setState(() => _mirror = v);
-              OpenObsStream.setMirror(v);
-              _saveSettings();
-            },
-          ),
-          const Divider(),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Countdown 3 Detik', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            subtitle: Text('Hitung mundur sebelum live/rekam dimulai', style: TextStyle(fontSize: 11, color: _hint(context))),
-            value: _countdown,
-            onChanged: (v) => setState(() {
-              _countdown = v;
-              _saveSettings();
-            }),
-          ),
-          const Divider(),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Kunci Posisi Landscape', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            value: _lockLandscape,
-            onChanged: (v) => setState(() {
-              _lockLandscape = v;
-              _saveSettings();
-            }),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              const Expanded(child: Text('Kualitas Resolusi', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
-              DropdownButton<QualityPreset>(
-                value: _quality,
-                underline: const SizedBox.shrink(),
-                dropdownColor: _cardBg(context),
-                items: [
-                  for (final q in QualityPreset.all)
-                    DropdownMenuItem(value: q, child: Text(q.label, style: const TextStyle(fontSize: 13))),
-                ],
-                onChanged: (q) {
-                  if (q != null) {
-                    setState(() {
-                      _quality = q;
-                      _bitrateKbps = q.bitrate ~/ 1024;
-                    });
-                    _saveSettings();
-                  }
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Text('Bitrate', style: TextStyle(fontSize: 13, color: _hint(context))),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Slider(
-                  value: _bitrateKbps.toDouble().clamp(500, 8000).toDouble(),
-                  min: 500,
-                  max: 8000,
-                  divisions: 30,
-                  onChanged: (v) => setState(() => _bitrateKbps = v.round()),
-                  onChangeEnd: (_) => _saveSettings(),
-                ),
-              ),
-              SizedBox(
-                width: 54,
-                child: Text('$_bitrateKbps k', style: TextStyle(fontSize: 12, fontFamily: 'monospace', color: _effectiveAccent)),
-              ),
-            ],
-          ),
-          const Divider(),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
             title: const Text('Bitrate Adaptif', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
             subtitle: Text(
               'Turunkan bitrate otomatis saat koneksi tidak stabil, naik lagi setelah 30 detik stabil',
@@ -1969,10 +1945,21 @@ class _StudioScreenState extends State<StudioScreen> {
               _saveSettings();
             },
           ),
+          const Divider(),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Auto-Reconnect', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            subtitle: Text('Otomatis coba sambung ulang 3x jika terputus', style: TextStyle(fontSize: 11, color: _hint(context))),
+            value: _reconnect,
+            onChanged: (v) => setState(() {
+              _reconnect = v;
+              _saveSettings();
+            }),
+          ),
         ],
       ),
       const SizedBox(height: 20),
-      const _SectionHeader(title: 'Audio & Mixer', icon: Icons.mic_rounded),
+      const _SectionHeader(title: 'Audio', icon: Icons.mic_rounded),
       const SizedBox(height: 8),
       _SettingsCard(
         children: [
@@ -2065,33 +2052,7 @@ class _StudioScreenState extends State<StudioScreen> {
         ],
       ),
       const SizedBox(height: 20),
-      const _SectionHeader(title: 'Hotkey', icon: Icons.keyboard_rounded),
-      const SizedBox(height: 8),
-      _SettingsCard(
-        children: [
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Aktifkan Hotkey', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            subtitle: Text(
-              'Shortcut keyboard hardware, diabaikan saat mengetik atau dialog terbuka',
-              style: TextStyle(fontSize: 11, color: _hint(context)),
-            ),
-            value: _hotkeys,
-            onChanged: (v) => setState(() {
-              _hotkeys = v;
-              _saveSettings();
-            }),
-          ),
-          const Divider(),
-          _hotkeyRow(context, 'Space', 'Mulai / stop siaran atau rekaman'),
-          _hotkeyRow(context, 'M', 'Mute mikrofon'),
-          _hotkeyRow(context, 'R', 'Rekam on/off'),
-          _hotkeyRow(context, 'F', 'Flip kamera'),
-          _hotkeyRow(context, '1-9', 'Terapkan scene N'),
-        ],
-      ),
-      const SizedBox(height: 20),
-      const _SectionHeader(title: 'Overlay & Green Screen', icon: Icons.layers_rounded),
+      const _SectionHeader(title: 'Overlay & Filter', icon: Icons.layers_rounded),
       const SizedBox(height: 8),
       _SettingsCard(
         children: [
@@ -2226,13 +2187,12 @@ class _StudioScreenState extends State<StudioScreen> {
               ),
             ],
           ),
-        ],
-      ),
-      const SizedBox(height: 20),
-      const _SectionHeader(title: 'Filter Video', icon: Icons.auto_awesome_rounded),
-      const SizedBox(height: 8),
-      _SettingsCard(
-        children: [
+          const Divider(),
+          const SizedBox(height: 8),
+          Text(
+            'FILTER VIDEO',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: _hint(context)),
+          ),
           if (_videoFilters.isEmpty)
             Text(
               'Belum ada filter aktif.',
@@ -2306,6 +2266,143 @@ class _StudioScreenState extends State<StudioScreen> {
                 style: TextStyle(fontSize: 11, color: _hint(context)),
               ),
             ),
+        ],
+      ),
+      const SizedBox(height: 20),
+      const _SectionHeader(title: 'Hotkey', icon: Icons.keyboard_rounded),
+      const SizedBox(height: 8),
+      _SettingsCard(
+        children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Aktifkan Hotkey', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            subtitle: Text(
+              'Shortcut keyboard hardware, diabaikan saat mengetik atau dialog terbuka',
+              style: TextStyle(fontSize: 11, color: _hint(context)),
+            ),
+            value: _hotkeys,
+            onChanged: (v) => setState(() {
+              _hotkeys = v;
+              _saveSettings();
+            }),
+          ),
+          const Divider(),
+          _hotkeyRow(context, 'Space', 'Mulai / stop siaran atau rekaman'),
+          _hotkeyRow(context, 'M', 'Mute mikrofon'),
+          _hotkeyRow(context, 'R', 'Rekam on/off'),
+          _hotkeyRow(context, 'F', 'Flip kamera'),
+          _hotkeyRow(context, '1-9', 'Terapkan scene N'),
+        ],
+      ),
+      const SizedBox(height: 20),
+      const _SectionHeader(title: 'Aksesibilitas', icon: Icons.palette_rounded),
+      const SizedBox(height: 8),
+      _SettingsCard(
+        children: [
+          Row(
+            children: [
+              const Expanded(child: Text('Mode Tema', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
+              DropdownButton<ThemeMode>(
+                value: widget.themeMode,
+                underline: const SizedBox.shrink(),
+                dropdownColor: _cardBg(context),
+                items: const [
+                  DropdownMenuItem(value: ThemeMode.dark, child: Text('Gelap', style: TextStyle(fontSize: 13))),
+                  DropdownMenuItem(value: ThemeMode.light, child: Text('Terang', style: TextStyle(fontSize: 13))),
+                  DropdownMenuItem(value: ThemeMode.system, child: Text('Sistem', style: TextStyle(fontSize: 13))),
+                ],
+                onChanged: (m) {
+                  if (m != null) _updateThemeSettings(themeMode: m);
+                },
+              ),
+            ],
+          ),
+          const Divider(),
+          Row(
+            children: [
+              const Expanded(child: Text('Warna Aksen', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
+              DropdownButton<String>(
+                value: widget.accentName,
+                underline: const SizedBox.shrink(),
+                dropdownColor: _cardBg(context),
+                items: const [
+                  DropdownMenuItem(value: 'Merah', child: Text('Merah', style: TextStyle(fontSize: 13))),
+                  DropdownMenuItem(value: 'Biru', child: Text('Biru', style: TextStyle(fontSize: 13))),
+                  DropdownMenuItem(value: 'Hijau', child: Text('Hijau', style: TextStyle(fontSize: 13))),
+                  DropdownMenuItem(value: 'Ungu', child: Text('Ungu', style: TextStyle(fontSize: 13))),
+                  DropdownMenuItem(value: 'Oranye', child: Text('Oranye', style: TextStyle(fontSize: 13))),
+                ],
+                onChanged: (a) {
+                  if (a != null) _updateThemeSettings(accentName: a);
+                },
+              ),
+            ],
+          ),
+          const Divider(),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Mode Buta Warna', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            subtitle: Text('Ganti status hijau/merah dengan biru/oranye kontras tinggi', style: TextStyle(fontSize: 11, color: _hint(context))),
+            value: widget.colorBlind,
+            onChanged: (v) => _updateThemeSettings(colorBlind: v),
+          ),
+          const Divider(),
+          Row(
+            children: [
+              const Text('Skala Teks', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Slider(
+                  value: widget.textScale,
+                  min: 0.9,
+                  max: 1.3,
+                  divisions: 4,
+                  label: '${widget.textScale.toStringAsFixed(1)}x',
+                  onChanged: (v) => _updateThemeSettings(textScale: v),
+                ),
+              ),
+              SizedBox(
+                width: 48,
+                child: Text('${widget.textScale.toStringAsFixed(1)}x', style: TextStyle(fontSize: 12, fontFamily: 'monospace', color: _effectiveAccent)),
+              ),
+            ],
+          ),
+        ],
+      ),
+      const SizedBox(height: 20),
+      const _SectionHeader(title: 'Lanjutan', icon: Icons.tune_rounded),
+      const SizedBox(height: 8),
+      _SettingsCard(
+        children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Countdown 3 Detik', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            subtitle: Text('Hitung mundur sebelum live/rekam dimulai', style: TextStyle(fontSize: 11, color: _hint(context))),
+            value: _countdown,
+            onChanged: (v) => setState(() {
+              _countdown = v;
+              _saveSettings();
+            }),
+          ),
+        ],
+      ),
+      const SizedBox(height: 20),
+      const _SectionHeader(title: 'Tentang', icon: Icons.info_rounded),
+      const SizedBox(height: 8),
+      _SettingsCard(
+        children: [
+          Text(
+            'Open OBS Mobile v0.1.0\nStudio Live Streaming & Rekaman Seluler mirip OBS Studio.',
+            style: TextStyle(fontSize: 13, color: _hint(context)),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const GuideScreen()),
+            ),
+            icon: const Icon(Icons.help_outline_rounded, size: 16),
+            label: const Text('Panduan RTMP & Bantuan', style: TextStyle(fontSize: 12)),
+          ),
         ],
       ),
       const SizedBox(height: 32),

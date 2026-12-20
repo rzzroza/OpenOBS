@@ -33,8 +33,67 @@ void main() {
     expect(find.text('Simpan Rekaman ke File'), findsOneWidget);
     expect(find.text('Format Rekaman'), findsOneWidget);
     // Video filter card is present even before a stream, with controls off.
-    expect(find.text('FILTER VIDEO'), findsOneWidget);
+    expect(find.text('OVERLAY & FILTER'), findsOneWidget);
     expect(find.text('Tambah Filter'), findsOneWidget);
+  });
+
+  testWidgets('settings show all 8 OBS-style headers after opening Pengaturan', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Pengaturan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('VIDEO'), findsOneWidget);
+    expect(find.text('OUTPUT'), findsOneWidget);
+    expect(find.text('AUDIO'), findsOneWidget);
+    expect(find.text('OVERLAY & FILTER'), findsOneWidget);
+    expect(find.text('HOTKEY'), findsOneWidget);
+    expect(find.text('AKSESIBILITAS'), findsOneWidget);
+    expect(find.text('LANJUTAN'), findsOneWidget);
+    expect(find.text('TENTANG'), findsOneWidget);
+  });
+
+  testWidgets('stats appear when live with mock status', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({});
+    final calls = <MethodCall>[];
+    const channel = MethodChannel('com.openobs.stream/control');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'listVideoFilters') return <String>[];
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+
+    // Before starting stream/recording, stats card is not shown.
+    expect(find.text('STATISTIK'), findsNothing);
+
+    // Start streaming/recording (live)
+    await tester.tap(find.text('Mulai Rekam'));
+    await tester.pumpAndSettle();
+
+    // Stats card should now appear
+    expect(find.text('STATISTIK'), findsOneWidget);
+    expect(find.text('Durasi Sesi'), findsOneWidget);
+    expect(find.text('Bitrate'), findsOneWidget);
+    expect(find.text('FPS'), findsOneWidget);
+    expect(find.text('Dropped Frames'), findsOneWidget);
+    expect(find.text('Level dB'), findsOneWidget);
   });
 
   testWidgets('video filter card adds, removes and clears filters', (tester) async {
