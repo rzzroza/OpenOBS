@@ -2786,9 +2786,12 @@ class _StudioScreenState extends State<StudioScreen> {
                       children: [
                         Icon(Icons.add_rounded, size: 16, color: _live ? Colors.white : _hint(context)),
                         const SizedBox(width: 6),
-                        Text(
-                          'Tambah Filter',
-                          style: TextStyle(fontSize: 12, color: _live ? Colors.white : _hint(context)),
+                        Flexible(
+                          child: Text(
+                            'Tambah Filter',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12, color: _live ? Colors.white : _hint(context)),
+                          ),
                         ),
                       ],
                     ),
