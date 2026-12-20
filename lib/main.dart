@@ -134,6 +134,7 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _reconnect = true;
   bool _countdown = false;
   bool _lockLandscape = false;
+  bool _hotkeys = true;
   bool _starting = false;
   bool _streamingSession = false;
   int _countdownLeft = 0;
@@ -208,6 +209,7 @@ class _StudioScreenState extends State<StudioScreen> {
       _reconnect = prefs.getBool('reconnect') ?? _reconnect;
       _countdown = prefs.getBool('countdown') ?? _countdown;
       _lockLandscape = prefs.getBool('lockLandscape') ?? _lockLandscape;
+      _hotkeys = prefs.getBool('hotkeys') ?? _hotkeys;
       _chromaSensitivity = prefs.getDouble('chroma') ?? _chromaSensitivity;
       _recordingFormat = prefs.getString('recordFormat') ?? _recordingFormat;
       _scenes = Scene.decodeList(prefs.getString('scenes'));
@@ -235,6 +237,7 @@ class _StudioScreenState extends State<StudioScreen> {
     prefs.setBool('reconnect', _reconnect);
     prefs.setBool('countdown', _countdown);
     prefs.setBool('lockLandscape', _lockLandscape);
+    prefs.setBool('hotkeys', _hotkeys);
     prefs.setDouble('chroma', _chromaSensitivity);
     prefs.setString('recordFormat', _recordingFormat);
     prefs.setString('scenes', Scene.encodeList(_scenes));
@@ -477,6 +480,75 @@ class _StudioScreenState extends State<StudioScreen> {
         SnackBar(content: Text(ok ? 'Kamera dibalik' : 'Gagal / hanya aktif saat kamera live')),
       );
     }
+  }
+
+  static const _digitKeys = [
+    LogicalKeyboardKey.digit1,
+    LogicalKeyboardKey.digit2,
+    LogicalKeyboardKey.digit3,
+    LogicalKeyboardKey.digit4,
+    LogicalKeyboardKey.digit5,
+    LogicalKeyboardKey.digit6,
+    LogicalKeyboardKey.digit7,
+    LogicalKeyboardKey.digit8,
+    LogicalKeyboardKey.digit9,
+  ];
+
+  static int? _sceneNumber(LogicalKeyboardKey key) {
+    final i = _digitKeys.indexOf(key);
+    return i < 0 ? null : i + 1;
+  }
+
+  /// True while a text field owns focus, so hotkeys must not steal the key.
+  bool get _editingText {
+    final ctx = FocusManager.instance.primaryFocus?.context;
+    if (ctx == null || !ctx.mounted) return false;
+    return ctx.widget is EditableText ||
+        ctx.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
+  /// Hardware-keyboard shortcuts, OBS style. Ignored while typing or when a
+  /// dialog/bottom sheet is on top of the studio route.
+  KeyEventResult _onHotkey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    if (!_hotkeys) return KeyEventResult.ignored;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return KeyEventResult.ignored;
+    if (_editingText) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.space) {
+      if (_live || _starting) {
+        _stop();
+      } else {
+        _start();
+      }
+    } else if (key == LogicalKeyboardKey.keyM) {
+      _toggleMute();
+    } else if (key == LogicalKeyboardKey.keyR) {
+      _hotkeyRecord();
+    } else if (key == LogicalKeyboardKey.keyF) {
+      _flip();
+    } else {
+      final n = _sceneNumber(key);
+      if (n == null || n > _scenes.length) return KeyEventResult.ignored;
+      _applyScene(_scenes[n - 1]);
+    }
+    return KeyEventResult.handled;
+  }
+
+  void _toggleMute() {
+    setState(() => _muted = !_muted);
+    OpenObsStream.setAudioMute(_muted);
+    _saveSettings();
+  }
+
+  /// R: pause/resume recording while live, else flip the record option.
+  void _hotkeyRecord() {
+    if (_live) {
+      _togglePause();
+      return;
+    }
+    setState(() => _record = !_record);
+    _saveSettings();
   }
 
   Future<void> _pickLogo() async {
@@ -965,57 +1037,61 @@ class _StudioScreenState extends State<StudioScreen> {
           ),
         ],
       ),
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF181818), Color(0xFF0F0F0F)],
+      body: Focus(
+        autofocus: true,
+        onKeyEvent: _onHotkey,
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFF181818), Color(0xFF0F0F0F)],
+            ),
           ),
-        ),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // Landscape / tablet: preview and settings side by side.
-            final wide = constraints.maxWidth >= 700;
-            final mainCol = <Widget>[
-              _previewCard(),
-              const SizedBox(height: 12),
-              _statusBar(),
-              const SizedBox(height: 12),
-              _actionBar(),
-              const SizedBox(height: 10),
-              _quickRow(),
-              const SizedBox(height: 10),
-              _scenesRow(),
-            ];
-            if (!wide) {
-              return ListView(
-                padding: const EdgeInsets.all(16),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // Landscape / tablet: preview and settings side by side.
+              final wide = constraints.maxWidth >= 700;
+              final mainCol = <Widget>[
+                _previewCard(),
+                const SizedBox(height: 12),
+                _statusBar(),
+                const SizedBox(height: 12),
+                _actionBar(),
+                const SizedBox(height: 10),
+                _quickRow(),
+                const SizedBox(height: 10),
+                _scenesRow(),
+              ];
+              if (!wide) {
+                return ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    ...mainCol,
+                    const SizedBox(height: 8),
+                    _advancedSettings(),
+                  ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ...mainCol,
-                  const SizedBox(height: 8),
-                  _advancedSettings(),
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.all(16),
+                      children: mainCol,
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(0, 16, 16, 16),
+                      children: _settingsCards(),
+                    ),
+                  ),
                 ],
               );
-            }
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: mainCol,
-                  ),
-                ),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(0, 16, 16, 16),
-                    children: _settingsCards(),
-                  ),
-                ),
-              ],
-            );
-          },
+            },
+          ),
         ),
       ),
     );
@@ -1271,6 +1347,40 @@ class _StudioScreenState extends State<StudioScreen> {
           side: const BorderSide(color: _cardBorder),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCtl)),
         ),
+      ),
+    );
+  }
+
+  /// One shortcut row: key cap plus its Indonesian description.
+  Widget _hotkeyRow(String keys, String label) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Container(
+            width: 52,
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            decoration: BoxDecoration(
+              color: const Color(0xFF141414),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: _cardBorder),
+            ),
+            child: Text(
+              keys,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                fontFamily: 'monospace',
+                color: _accent,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(label, style: const TextStyle(fontSize: 12, color: Colors.white70)),
+          ),
+        ],
       ),
     );
   }
@@ -1622,11 +1732,7 @@ class _StudioScreenState extends State<StudioScreen> {
                 icon: Icon(_muted ? Icons.mic_off_rounded : Icons.mic_rounded),
                 color: _muted ? _liveRed : _hint,
                 tooltip: 'Mute Mikrofon',
-                onPressed: () {
-                  setState(() => _muted = !_muted);
-                  OpenObsStream.setAudioMute(_muted);
-                  _saveSettings();
-                },
+                onPressed: _toggleMute,
               ),
               Expanded(
                 child: Slider(
@@ -1686,6 +1792,32 @@ class _StudioScreenState extends State<StudioScreen> {
               ],
             ),
           ),
+        ],
+      ),
+      const SizedBox(height: 20),
+      const _SectionHeader(title: 'Hotkey', icon: Icons.keyboard_rounded),
+      const SizedBox(height: 8),
+      _SettingsCard(
+        children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Aktifkan Hotkey', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            subtitle: const Text(
+              'Shortcut keyboard hardware, diabaikan saat mengetik atau dialog terbuka',
+              style: TextStyle(fontSize: 11, color: _hint),
+            ),
+            value: _hotkeys,
+            onChanged: (v) => setState(() {
+              _hotkeys = v;
+              _saveSettings();
+            }),
+          ),
+          const Divider(),
+          _hotkeyRow('Space', 'Mulai / stop siaran atau rekaman'),
+          _hotkeyRow('M', 'Mute mikrofon'),
+          _hotkeyRow('R', 'Rekam on/off'),
+          _hotkeyRow('F', 'Flip kamera'),
+          _hotkeyRow('1-9', 'Terapkan scene N'),
         ],
       ),
       const SizedBox(height: 20),
