@@ -1201,13 +1201,28 @@ void main() {
     expect(field.controller?.text, 'rtmp://live.twitch.tv/app/');
   });
 
-  testWidgets('quick filter tampil di deck utama', (tester) async {
+  testWidgets('quick filter tampil saat live di deck utama', (tester) async {
     tester.view.physicalSize = const Size(400, 4000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'countdownSeconds': 0});
+    const channel = MethodChannel('com.openobs.stream/control');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'listVideoFilters') return <String>[];
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
     await tester.pumpWidget(const OpenObsApp());
     await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilterChip, 'Hitam Putih'), findsNothing);
+    await tester.tap(find.text('Mulai Rekam'));
+    await tester.pumpAndSettle();
     expect(find.widgetWithText(FilterChip, 'Hitam Putih'), findsOneWidget);
+    await tester.tap(find.text('Stop'));
+    await tester.pumpAndSettle();
   });
 }

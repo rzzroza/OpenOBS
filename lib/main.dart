@@ -1873,7 +1873,9 @@ class _StudioScreenState extends State<StudioScreen> {
 
   /// Filter paling umum, satu tap dari deck utama; sinkron dengan daftar
   /// filter di Pengaturan karena memakai state dan panggilan native yang sama.
+  /// Hanya muncul saat live: rantai filter native baru ada dalam sesi.
   Widget _quickFilters(BuildContext context) {
+    if (!_live) return const SizedBox.shrink();
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
