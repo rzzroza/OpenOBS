@@ -43,10 +43,10 @@ void main() {
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(TextField), findsWidgets);
     expect(find.text('Rekam Layar (Screen Capture)'), findsOneWidget);
-    expect(find.text('Simpan Rekaman ke File'), findsOneWidget);
     await selectTab(tester, 'Output');
+    expect(find.byType(TextField), findsWidgets);
+    expect(find.text('Simpan Rekaman ke File'), findsOneWidget);
     expect(find.text('Format Rekaman'), findsOneWidget);
     // Video filter card is present even before a stream, with controls off.
     await selectTab(tester, 'Overlay');
@@ -299,6 +299,7 @@ void main() {
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
 
+    await selectTab(tester, 'Output');
     await tester.tap(find.text('MP4'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('WebM').last);
@@ -456,10 +457,12 @@ void main() {
     await tester.pumpAndSettle();
 
     // Atur nilai khas: teks overlay + mirror.
+    await selectTab(tester, 'Overlay');
     final overlayField = find.byType(TextField).last;
     await tester.enterText(overlayField, 'Halo scene');
     await tester.tap(find.text('Pasang'));
     await tester.pumpAndSettle();
+    await selectTab(tester, 'Video');
     await tester.tap(find.text('Mirror Preview Kamera'));
     await tester.pumpAndSettle();
     SwitchListTile mirrorTile() => tester.widget<SwitchListTile>(
@@ -476,9 +479,11 @@ void main() {
     expect(find.text('Scene Tes'), findsOneWidget);
 
     // Ubah nilai.
+    await selectTab(tester, 'Overlay');
     await tester.enterText(overlayField, 'Teks lain');
     await tester.tap(find.text('Pasang'));
     await tester.pumpAndSettle();
+    await selectTab(tester, 'Video');
     await tester.tap(find.text('Mirror Preview Kamera'));
     await tester.pumpAndSettle();
     expect(mirrorTile().value, isFalse);
@@ -487,6 +492,7 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, 'Scene Tes'));
     await tester.pumpAndSettle();
     expect(mirrorTile().value, isTrue);
+    await selectTab(tester, 'Overlay');
     expect(tester.widget<TextField>(overlayField).controller!.text, 'Halo scene');
     expect(
       tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Scene Tes')).selected,
@@ -633,6 +639,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
+    await selectTab(tester, 'Audio');
 
     // Label dB awal: level 0 berarti -60 dB, peak hold mengikuti.
     expect(find.text('-60.0 dB'), findsOneWidget);
@@ -712,6 +719,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Fokus di TextField: hotkey diabaikan.
+    await selectTab(tester, 'Output');
     await tester.tap(find.byType(TextField).first);
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
@@ -756,6 +764,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Ganti tema ke Terang.
+    await selectTab(tester, 'Lainnya');
     await tester.ensureVisible(find.text('Gelap'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Gelap'));
@@ -806,6 +815,7 @@ void main() {
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
 
+    await selectTab(tester, 'Overlay');
     await tester.enterText(find.byType(TextField).last, 'Halo');
     await tester.tap(find.text('Pasang'));
     await tester.pumpAndSettle();
@@ -874,6 +884,7 @@ void main() {
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
 
+    await selectTab(tester, 'Overlay');
     Slider sizeSlider() => tester.widget<Slider>(find.byKey(const Key('textSizeSlider')));
     sizeSlider().onChanged!(48);
     await tester.pump();
@@ -982,6 +993,7 @@ void main() {
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
 
+    await selectTab(tester, 'Output');
     final field = find.byKey(const Key('filenamePatternField'));
     expect(field, findsOneWidget);
     String preview() => tester.widget<Text>(find.byKey(const Key('filenamePreview'))).data!;
@@ -1205,6 +1217,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
+    await selectTab(tester, 'Output');
 
     final field = tester.widget<TextField>(
       find.byWidgetPredicate((w) =>
@@ -1245,6 +1258,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
+    await selectTab(tester, 'Output');
     await tester.tap(find.text('Twitch'));
     await tester.pumpAndSettle();
     final field = tester.widget<TextField>(
