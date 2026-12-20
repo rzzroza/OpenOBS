@@ -1702,6 +1702,8 @@ class _StudioScreenState extends State<StudioScreen> {
                 const SizedBox(height: 10),
                 _quickRow(),
                 const SizedBox(height: 10),
+                _quickFilters(context),
+                const SizedBox(height: 10),
                 _scenesRow(context),
                 if (_live) ...[
                   const SizedBox(height: 12),
@@ -1863,6 +1865,32 @@ class _StudioScreenState extends State<StudioScreen> {
           setState(() => _previewAspect = value);
           _prefs?.setDouble('previewAspect', value);
         },
+      ),
+    );
+  }
+
+  static const _quickFilterKeys = ['grayscale', 'sepia', 'cartoon', 'blur'];
+
+  /// Filter paling umum, satu tap dari deck utama; sinkron dengan daftar
+  /// filter di Pengaturan karena memakai state dan panggilan native yang sama.
+  Widget _quickFilters(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final key in _quickFilterKeys)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilterChip(
+                label: Text(_filterLabels[key]!, style: const TextStyle(fontSize: 11)),
+                selected: _videoFilters.contains(key),
+                visualDensity: VisualDensity.compact,
+                onSelected: !_live
+                    ? null
+                    : (on) => on ? _addVideoFilter(key) : _removeVideoFilter(key),
+              ),
+            ),
+        ],
       ),
     );
   }
