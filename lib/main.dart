@@ -54,7 +54,7 @@ const _overlayPalette = <Color>[
 ];
 
 /// Card corner radius. Controls use 12.
-const _rCard = 16.0;
+const _rCard = 18.0;
 const _rCtl = 12.0;
 
 /// Native meter reports linear RMS percent (0..100); the mixer shows dBFS.
@@ -369,11 +369,11 @@ class _StudioScreenState extends State<StudioScreen> {
       Theme.of(context).brightness == Brightness.dark ? Colors.amber : const Color(0xFFB45309);
 
   Color _cardBg(BuildContext context) => Theme.of(context).brightness == Brightness.dark
-      ? const Color(0xFF1E1E1E)
+      ? const Color(0xFF232323)
       : Colors.white;
 
   Color _cardBorder(BuildContext context) => Theme.of(context).brightness == Brightness.dark
-      ? const Color(0xFF2D2D2D)
+      ? const Color(0xFF383838)
       : const Color(0xFFCBD5E1);
 
   Color _hint(BuildContext context) => Theme.of(context).brightness == Brightness.dark
