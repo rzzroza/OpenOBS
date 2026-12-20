@@ -137,6 +137,7 @@ class _StudioScreenState extends State<StudioScreen> {
   int _countdownLeft = 0;
   String _recordPath = '';
   double _chromaSensitivity = 0.8;
+  final Set<String> _videoFilters = <String>{};
   int _startToken = 0;
   double _previewAspect = 16 / 9;
   bool _showGuides = false;
@@ -286,6 +287,22 @@ class _StudioScreenState extends State<StudioScreen> {
 
   static const _schemes = ['rtmp://', 'rtmps://', 'srt://', 'rtsp://', 'udp://'];
 
+  /// Video effect filters offered by the native plugin, with Indonesian labels.
+  static const _filterLabels = <String, String>{
+    'brightness': 'Kecerahan',
+    'contrast': 'Kontras',
+    'saturation': 'Saturasi',
+    'exposure': 'Exposure',
+    'gamma': 'Gamma',
+    'sepia': 'Sepia',
+    'grayscale': 'Hitam Putih',
+    'negative': 'Negatif',
+    'cartoon': 'Kartun',
+    'pixelated': 'Piksel',
+    'blur': 'Blur',
+    'sharpness': 'Ketajaman',
+  };
+
   /// Returns a user-facing message when the URL is invalid, else null.
   String? _urlError(String url) {
     if (url.isEmpty) return null;
@@ -364,6 +381,14 @@ class _StudioScreenState extends State<StudioScreen> {
         OpenObsStream.setChromaSensitivity(_chromaSensitivity);
         OpenObsStream.setAudioVolume(_volume);
         OpenObsStream.setAudioMute(_muted);
+        final activeFilters = await OpenObsStream.listVideoFilters();
+        if (mounted && token == _startToken) {
+          setState(() {
+            _videoFilters
+              ..clear()
+              ..addAll(activeFilters);
+          });
+        }
       }
     } on PlatformException catch (e) {
       if (mounted && token == _startToken) {
@@ -398,6 +423,7 @@ class _StudioScreenState extends State<StudioScreen> {
           _recordPath = '';
           _fps = 0;
           _dropped = 0;
+          _videoFilters.clear();
         });
       }
     }
@@ -417,6 +443,42 @@ class _StudioScreenState extends State<StudioScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(ok ? 'Logo overlay dipilih' : 'Batal / gagal')),
+      );
+    }
+  }
+
+  Future<void> _addVideoFilter(String name) async {
+    final ok = await OpenObsStream.addVideoFilter(name);
+    if (!mounted) return;
+    if (ok) {
+      setState(() => _videoFilters.add(name));
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gagal menambah filter video')),
+      );
+    }
+  }
+
+  Future<void> _removeVideoFilter(String name) async {
+    final ok = await OpenObsStream.removeVideoFilter(name);
+    if (!mounted) return;
+    if (ok) {
+      setState(() => _videoFilters.remove(name));
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gagal menghapus filter video')),
+      );
+    }
+  }
+
+  Future<void> _clearVideoFilters() async {
+    final ok = await OpenObsStream.clearVideoFilters();
+    if (!mounted) return;
+    if (ok) {
+      setState(_videoFilters.clear);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gagal menghapus filter video')),
       );
     }
   }
@@ -1333,6 +1395,86 @@ class _StudioScreenState extends State<StudioScreen> {
               ),
             ],
           ),
+        ],
+      ),
+      const SizedBox(height: 20),
+      const _SectionHeader(title: 'Filter Video', icon: Icons.auto_awesome_rounded),
+      const SizedBox(height: 8),
+      _SettingsCard(
+        children: [
+          if (_videoFilters.isEmpty)
+            const Text(
+              'Belum ada filter aktif.',
+              style: TextStyle(fontSize: 12, color: _hint),
+            )
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final name in _videoFilters)
+                  InputChip(
+                    label: Text(
+                      _filterLabels[name] ?? name,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    deleteButtonTooltipMessage: 'Hapus ${_filterLabels[name] ?? name}',
+                    onDeleted: _live ? () => _removeVideoFilter(name) : null,
+                  ),
+              ],
+            ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: PopupMenuButton<String>(
+                  enabled: _live,
+                  onSelected: _addVideoFilter,
+                  itemBuilder: (_) => [
+                    for (final entry in _filterLabels.entries)
+                      if (!_videoFilters.contains(entry.key))
+                        PopupMenuItem(
+                          value: entry.key,
+                          child: Text(entry.value, style: const TextStyle(fontSize: 13)),
+                        ),
+                  ],
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(_rCtl),
+                      border: Border.all(color: _cardBorder),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.add_rounded, size: 16, color: _live ? Colors.white : _hint),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Tambah Filter',
+                          style: TextStyle(fontSize: 12, color: _live ? Colors.white : _hint),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              TextButton.icon(
+                onPressed: _live && _videoFilters.isNotEmpty ? _clearVideoFilters : null,
+                icon: const Icon(Icons.clear_all_rounded, size: 16),
+                label: const Text('Hapus Semua', style: TextStyle(fontSize: 12)),
+              ),
+            ],
+          ),
+          if (!_live)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'Mulai siaran atau rekam untuk mengaktifkan filter video.',
+                style: TextStyle(fontSize: 11, color: _hint),
+              ),
+            ),
         ],
       ),
       const SizedBox(height: 32),

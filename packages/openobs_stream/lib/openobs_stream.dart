@@ -132,6 +132,31 @@ class OpenObsStream {
     return ok ?? false;
   }
 
+  /// Adds a video effect filter by [name] (e.g. "sepia"). Requires an
+  /// active stream; returns false when nothing is running.
+  static Future<bool> addVideoFilter(String name) async {
+    final ok = await _channel.invokeMethod<bool>('addVideoFilter', {'name': name});
+    return ok ?? false;
+  }
+
+  /// Removes an active video effect filter by [name].
+  static Future<bool> removeVideoFilter(String name) async {
+    final ok = await _channel.invokeMethod<bool>('removeVideoFilter', {'name': name});
+    return ok ?? false;
+  }
+
+  /// Removes every video effect filter. Overlays are left untouched.
+  static Future<bool> clearVideoFilters() async {
+    final ok = await _channel.invokeMethod<bool>('clearVideoFilters');
+    return ok ?? false;
+  }
+
+  /// Names of the active video effect filters, in chain order.
+  static Future<List<String>> listVideoFilters() async {
+    final res = await _channel.invokeMethod<List<dynamic>>('listVideoFilters') ?? const [];
+    return res.map((e) => e.toString()).toList();
+  }
+
   /// Microphone volume, 0-100. Applies live.
   static Future<bool> setAudioVolume(int volume) async {
     final ok = await _channel.invokeMethod<bool>('setAudioVolume', {

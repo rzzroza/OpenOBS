@@ -23,7 +23,19 @@ import androidx.core.content.FileProvider
 import com.pedro.common.ConnectChecker
 import com.pedro.common.VideoCodec
 import com.pedro.encoder.input.gl.render.filters.BaseFilterRender
+import com.pedro.encoder.input.gl.render.filters.BlurFilterRender
+import com.pedro.encoder.input.gl.render.filters.BrightnessFilterRender
+import com.pedro.encoder.input.gl.render.filters.CartoonFilterRender
 import com.pedro.encoder.input.gl.render.filters.ChromaFilterRender
+import com.pedro.encoder.input.gl.render.filters.ContrastFilterRender
+import com.pedro.encoder.input.gl.render.filters.ExposureFilterRender
+import com.pedro.encoder.input.gl.render.filters.GammaFilterRender
+import com.pedro.encoder.input.gl.render.filters.GreyScaleFilterRender
+import com.pedro.encoder.input.gl.render.filters.NegativeFilterRender
+import com.pedro.encoder.input.gl.render.filters.PixelatedFilterRender
+import com.pedro.encoder.input.gl.render.filters.SaturationFilterRender
+import com.pedro.encoder.input.gl.render.filters.SepiaFilterRender
+import com.pedro.encoder.input.gl.render.filters.SharpnessFilterRender
 import com.pedro.encoder.input.gl.render.filters.`object`.ImageFilterRender
 import com.pedro.encoder.input.gl.render.filters.`object`.TextFilterRender
 import com.pedro.encoder.input.sources.video.Camera1Source
@@ -84,6 +96,9 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private var chromaBitmap: Bitmap? = null
     private var chromaSensitivity = 0.8f
     private var pendingChroma: MethodChannel.Result? = null
+    // Effect filters, kept in insertion order and rebuilt before the overlays.
+    private val videoFilterNames = mutableListOf<String>()
+    private val videoFilterRenders = mutableListOf<BaseFilterRender>()
     private var cameraSource: Camera2Source? = null
     private var micSource: RmsAudioSource? = null
     private var internalSource: InternalAudioSource? = null
@@ -167,7 +182,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                             pending?.success(false)
                         } else {
                             overlayBitmap = downscale(bmp)
-                            applyOverlay()
+                            rebuildFilterChain()
                             pending?.success(true)
                         }
                     } catch (e: Exception) {
@@ -191,7 +206,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                             pending?.success(false)
                         } else {
                             chromaBitmap = downscale(bmp)
-                            applyOverlay()
+                            rebuildFilterChain()
                             pending?.success(true)
                         }
                     } catch (e: Exception) {
@@ -359,27 +374,35 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             }
             "setOverlayPosition" -> {
                 overlayCorner = call.argument<String>("corner") ?: "topRight"
-                applyOverlay()
+                rebuildFilterChain()
                 result.success(true)
             }
             "setOverlayScale" -> {
                 overlayScale = (call.argument<Int>("scale") ?: 18).coerceIn(5, 50)
-                applyOverlay()
+                rebuildFilterChain()
                 result.success(true)
             }
             "clearOverlay" -> {
                 overlayBitmap = null
                 overlayText = ""
                 chromaBitmap = null
-                applyOverlay()
+                rebuildFilterChain()
                 result.success(true)
             }
             "pickChroma" -> pickChroma(result)
             "setChromaSensitivity" -> {
                 chromaSensitivity = (call.argument<Double>("sensitivity") ?: 0.8).toFloat().coerceIn(0.1f, 1f)
-                applyOverlay()
+                rebuildFilterChain()
                 result.success(true)
             }
+            "addVideoFilter" -> result.success(addVideoFilter(call.argument<String>("name").orEmpty()))
+            "removeVideoFilter" -> result.success(removeVideoFilter(call.argument<String>("name").orEmpty()))
+            "clearVideoFilters" -> {
+                videoFilterNames.clear()
+                rebuildFilterChain()
+                result.success(true)
+            }
+            "listVideoFilters" -> result.success(videoFilterNames.toList())
             "stop" -> {
                 try {
                     isStreaming = false
@@ -400,6 +423,8 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                     overlayFilter = null
                     textFilter = null
                     chromaFilter = null
+                    videoFilterNames.clear()
+                    videoFilterRenders.clear()
                     if (screenActive) stopScreenProjection()
                     screenActive = false
                     notify("stats: fps=0 dropped=0 level=0")
@@ -486,6 +511,8 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             overlayFilter = null
             textFilter = null
             chromaFilter = null
+            videoFilterNames.clear()
+            videoFilterRenders.clear()
             prepared = false
             isStreaming = false
             screenActive = false
@@ -497,6 +524,8 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 } catch (_: Exception) {
                 }
                 stream = null
+                videoFilterNames.clear()
+                videoFilterRenders.clear()
             }
             val cam = Camera2Source(ctx).also { cameraSource = it }
             val mic = RmsAudioSource { level ->
@@ -534,7 +563,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                         // Surface not ready yet; surfaceCreated will attach it.
                     }
                 }
-                applyOverlay()
+                rebuildFilterChain()
                 if (url.isNotEmpty()) {
                     s.startStream(url)
                     isStreaming = true
@@ -623,6 +652,8 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             overlayFilter = null
             textFilter = null
             chromaFilter = null
+            videoFilterNames.clear()
+            videoFilterRenders.clear()
             prepared = false
             val s = GenericStream(
                 ctx,
@@ -662,7 +693,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             updateAudioMute()
             isStreaming = true
             screenActive = true
-            applyOverlay()
+            rebuildFilterChain()
             if (url.isNotEmpty()) {
                 s.startStream(url)
                 maxRetries = retries
@@ -875,17 +906,61 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         else -> TranslateTo.TOP_RIGHT
     }
 
-    /** Rebuilds the filter chain: chroma background, then image logo, then text. */
-    private fun applyOverlay() {
+    /** Supported video effect filters, in the order the UI offers them. */
+    private fun createVideoFilter(name: String): BaseFilterRender? = when (name) {
+        "brightness" -> BrightnessFilterRender()
+        "contrast" -> ContrastFilterRender()
+        "saturation" -> SaturationFilterRender()
+        "exposure" -> ExposureFilterRender()
+        "gamma" -> GammaFilterRender()
+        "sepia" -> SepiaFilterRender()
+        "grayscale" -> GreyScaleFilterRender()
+        "negative" -> NegativeFilterRender()
+        "cartoon" -> CartoonFilterRender()
+        "pixelated" -> PixelatedFilterRender()
+        "blur" -> BlurFilterRender()
+        "sharpness" -> SharpnessFilterRender()
+        else -> null
+    }
+
+    private fun addVideoFilter(name: String): Boolean {
+        if (stream == null) return false
+        if (name in videoFilterNames) return true
+        if (createVideoFilter(name) == null) return false
+        videoFilterNames.add(name)
+        rebuildFilterChain()
+        return true
+    }
+
+    private fun removeVideoFilter(name: String): Boolean {
+        if (stream == null) return false
+        if (!videoFilterNames.remove(name)) return false
+        rebuildFilterChain()
+        return true
+    }
+
+    /**
+     * Rebuilds the filter chain in a fixed order: effect filters, chroma
+     * background, image logo, then text. Removing a filter releases its GL
+     * resources, so every render is recreated instead of reused.
+     */
+    private fun rebuildFilterChain() {
         val s = stream ?: return
         try {
             val gl = s.getGlInterface()
+            for (filter in videoFilterRenders) gl.removeFilter(filter)
+            videoFilterRenders.clear()
             chromaFilter?.let { gl.removeFilter(it) }
             overlayFilter?.let { gl.removeFilter(it) }
             textFilter?.let { gl.removeFilter(it) }
             chromaFilter = null
             overlayFilter = null
             textFilter = null
+            for (name in videoFilterNames) {
+                val filter = createVideoFilter(name) ?: continue
+                gl.addFilter(filter)
+                videoFilterRenders.add(filter)
+            }
             chromaBitmap?.let { bmp ->
                 val filter = ChromaFilterRender()
                 filter.setImage(bmp)
@@ -934,7 +1009,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
 
     private fun setTextOverlay(text: String) {
         overlayText = text
-        applyOverlay()
+        rebuildFilterChain()
     }
 
     private fun downscale(src: Bitmap, max: Int = 512): Bitmap {

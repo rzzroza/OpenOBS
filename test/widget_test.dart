@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openobs_mobile/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -29,5 +30,73 @@ void main() {
     expect(find.byType(TextField), findsWidgets);
     expect(find.text('Rekam Layar (Screen Capture)'), findsOneWidget);
     expect(find.text('Simpan Rekaman ke File MP4'), findsOneWidget);
+    // Video filter card is present even before a stream, with controls off.
+    expect(find.text('FILTER VIDEO'), findsOneWidget);
+    expect(find.text('Tambah Filter'), findsOneWidget);
+  });
+
+  testWidgets('video filter card adds, removes and clears filters', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({});
+    final calls = <MethodCall>[];
+    const channel = MethodChannel('com.openobs.stream/control');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'listVideoFilters') return <String>[];
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    // Haptics and orientation changes go through the platform channel.
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    bool sent(String method, [String? name]) => calls.any((call) =>
+        call.method == method &&
+        (name == null || (call.arguments as Map)['name'] == name));
+
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pengaturan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('FILTER VIDEO'), findsOneWidget);
+    // No stream yet: the add menu does not open.
+    await tester.tap(find.text('Tambah Filter'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sepia'), findsNothing);
+
+    // Start a mocked stream so the filter controls become active.
+    await tester.tap(find.text('Mulai Rekam'));
+    await tester.pumpAndSettle();
+    expect(find.text('Stop'), findsOneWidget);
+
+    await tester.tap(find.text('Tambah Filter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sepia'));
+    await tester.pumpAndSettle();
+    expect(sent('addVideoFilter', 'sepia'), isTrue);
+    expect(find.widgetWithText(InputChip, 'Sepia'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Hapus Sepia'));
+    await tester.pumpAndSettle();
+    expect(sent('removeVideoFilter', 'sepia'), isTrue);
+    expect(find.widgetWithText(InputChip, 'Sepia'), findsNothing);
+
+    await tester.tap(find.text('Tambah Filter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sepia'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hapus Semua'));
+    await tester.pumpAndSettle();
+    expect(sent('clearVideoFilters'), isTrue);
+    expect(find.widgetWithText(InputChip, 'Sepia'), findsNothing);
+
+    await tester.tap(find.text('Stop'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mulai Rekam'), findsOneWidget);
   });
 }
