@@ -23,15 +23,21 @@ void main() {
   runApp(const OpenObsApp());
 }
 
-/// OBS Studio dark professional palette.
-const _bg = Color(0xFF121212);
-const _cardBg = Color(0xFF1E1E1E);
-const _cardBorder = Color(0xFF2D2D2D);
-const _accent = Color(0xFF38BDF8);
-const _liveRed = Color(0xFFEF4444);
-const _okGreen = Color(0xFF4ADE80);
-/// WCAG AA-safe secondary text on #1E1E1E (white 60%).
-const _hint = Color(0x99FFFFFF);
+Color _getAccent(String name) {
+  switch (name) {
+    case 'Biru':
+      return const Color(0xFF38BDF8);
+    case 'Hijau':
+      return const Color(0xFF22C55E);
+    case 'Ungu':
+      return const Color(0xFFA855F7);
+    case 'Oranye':
+      return const Color(0xFFF97316);
+    case 'Merah':
+    default:
+      return const Color(0xFFEF4444);
+  }
+}
 
 /// Card corner radius. Controls use 12.
 const _rCard = 16.0;
@@ -44,19 +50,130 @@ double _levelToDb(int level) {
   return db.clamp(-60.0, 0.0).toDouble();
 }
 
-class OpenObsApp extends StatelessWidget {
+class OpenObsApp extends StatefulWidget {
   const OpenObsApp({super.key});
 
   @override
+  State<OpenObsApp> createState() => OpenObsAppState();
+}
+
+class OpenObsAppState extends State<OpenObsApp> {
+  ThemeMode _themeMode = ThemeMode.dark;
+  String _accentName = 'Merah';
+  bool _colorBlind = false;
+  double _textScale = 1.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPrefs();
+  }
+
+  Future<void> _loadPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _themeMode = switch (prefs.getString('themeMode') ?? 'dark') {
+        'light' => ThemeMode.light,
+        'system' => ThemeMode.system,
+        _ => ThemeMode.dark,
+      };
+      _accentName = prefs.getString('accent') ?? 'Merah';
+      _colorBlind = prefs.getBool('colorBlind') ?? false;
+      _textScale = prefs.getDouble('textScale') ?? 1.0;
+    });
+  }
+
+  void _updateSettings({
+    ThemeMode? themeMode,
+    String? accentName,
+    bool? colorBlind,
+    double? textScale,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      if (themeMode != null) {
+        _themeMode = themeMode;
+        prefs.setString('themeMode', themeMode.name);
+      }
+      if (accentName != null) {
+        _accentName = accentName;
+        prefs.setString('accent', accentName);
+      }
+      if (colorBlind != null) {
+        _colorBlind = colorBlind;
+        prefs.setBool('colorBlind', colorBlind);
+      }
+      if (textScale != null) {
+        _textScale = textScale;
+        prefs.setDouble('textScale', textScale);
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final accent = _getAccent(_accentName);
     return MaterialApp(
       title: 'Open OBS',
       debugShowCheckedModeBanner: false,
+      themeMode: _themeMode,
       theme: ThemeData(
         useMaterial3: true,
+        brightness: Brightness.light,
+        colorSchemeSeed: accent,
+        scaffoldBackgroundColor: const Color(0xFFF8FAFC),
+        splashFactory: InkSparkle.splashFactory,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFFF1F5F9),
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          titleSpacing: 16,
+          titleTextStyle: TextStyle(
+            color: Color(0xFF0F172A),
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.5,
+          ),
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: const Color(0xFFF1F5F9),
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(_rCtl),
+            borderSide: BorderSide.none,
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(_rCtl),
+            borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(_rCtl),
+            borderSide: BorderSide(color: accent, width: 1.5),
+          ),
+        ),
+        sliderTheme: const SliderThemeData(
+          trackHeight: 4,
+          thumbShape: RoundSliderThumbShape(enabledThumbRadius: 8),
+          overlayShape: RoundSliderOverlayShape(overlayRadius: 18),
+        ),
+        dividerTheme: const DividerThemeData(color: Color(0xFFE2E8F0), thickness: 1, space: 1),
+        switchTheme: SwitchThemeData(
+          thumbColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? Colors.white : Colors.grey,
+          ),
+          trackColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? accent : const Color(0xFFCBD5E1),
+          ),
+        ),
+      ),
+      darkTheme: ThemeData(
+        useMaterial3: true,
         brightness: Brightness.dark,
-        colorSchemeSeed: _accent,
-        scaffoldBackgroundColor: _bg,
+        colorSchemeSeed: accent,
+        scaffoldBackgroundColor: const Color(0xFF121212),
         splashFactory: InkSparkle.splashFactory,
         appBarTheme: const AppBarTheme(
           backgroundColor: Color(0xFF181818),
@@ -85,7 +202,7 @@ class OpenObsApp extends StatelessWidget {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(_rCtl),
-            borderSide: const BorderSide(color: _accent, width: 1.5),
+            borderSide: BorderSide(color: accent, width: 1.5),
           ),
         ),
         sliderTheme: const SliderThemeData(
@@ -99,17 +216,49 @@ class OpenObsApp extends StatelessWidget {
             (s) => s.contains(WidgetState.selected) ? Colors.white : Colors.grey,
           ),
           trackColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.selected) ? _accent : const Color(0xFF333333),
+            (s) => s.contains(WidgetState.selected) ? accent : const Color(0xFF333333),
           ),
         ),
       ),
-      home: const StudioScreen(),
+      builder: (context, child) {
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(_textScale),
+          ),
+          child: child!,
+        );
+      },
+      home: StudioScreen(
+        themeMode: _themeMode,
+        accentName: _accentName,
+        colorBlind: _colorBlind,
+        textScale: _textScale,
+        onSettingsChanged: _updateSettings,
+      ),
     );
   }
 }
 
 class StudioScreen extends StatefulWidget {
-  const StudioScreen({super.key});
+  const StudioScreen({
+    super.key,
+    this.themeMode = ThemeMode.dark,
+    this.accentName = 'Merah',
+    this.colorBlind = false,
+    this.textScale = 1.0,
+    this.onSettingsChanged,
+  });
+
+  final ThemeMode themeMode;
+  final String accentName;
+  final bool colorBlind;
+  final double textScale;
+  final void Function({
+    ThemeMode? themeMode,
+    String? accentName,
+    bool? colorBlind,
+    double? textScale,
+  })? onSettingsChanged;
 
   @override
   State<StudioScreen> createState() => _StudioScreenState();
@@ -158,6 +307,40 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _showGuides = false;
   final _level = ValueNotifier<int>(0);
   SharedPreferences? _prefs;
+
+  Color get _effectiveAccent => Theme.of(context).colorScheme.primary;
+
+  /// Status red, tonal-AA on the active surface in both themes.
+  Color get _effectiveLiveRed {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    if (widget.colorBlind) return dark ? const Color(0xFFFB923C) : const Color(0xFFC2410C);
+    return dark ? const Color(0xFFF87171) : const Color(0xFFDC2626);
+  }
+
+  /// Status green (or blue in color-blind mode), tonal-AA in both themes.
+  Color get _effectiveOkGreen {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    if (widget.colorBlind) return dark ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8);
+    return dark ? const Color(0xFF4ADE80) : const Color(0xFF15803D);
+  }
+
+  /// Solid fill behind white text (badge, primary CTA): AA in both themes.
+  Color get _solidRed => widget.colorBlind ? const Color(0xFFC2410C) : const Color(0xFFB91C1C);
+
+  Color _warnColor(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? Colors.amber : const Color(0xFFB45309);
+
+  Color _cardBg(BuildContext context) => Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFF1E1E1E)
+      : Colors.white;
+
+  Color _cardBorder(BuildContext context) => Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFF2D2D2D)
+      : const Color(0xFFCBD5E1);
+
+  Color _hint(BuildContext context) => Theme.of(context).brightness == Brightness.dark
+      ? const Color(0x99FFFFFF)
+      : const Color(0xFF475569);
 
   @override
   void initState() {
@@ -251,6 +434,31 @@ class _StudioScreenState extends State<StudioScreen> {
     prefs.setString('scenes', Scene.encodeList(_scenes));
   }
 
+  void _updateThemeSettings({
+    ThemeMode? themeMode,
+    String? accentName,
+    bool? colorBlind,
+    double? textScale,
+  }) {
+    final prefs = _prefs;
+    if (prefs != null) {
+      if (themeMode != null) prefs.setString('themeMode', themeMode.name);
+      if (accentName != null) prefs.setString('accent', accentName);
+      if (colorBlind != null) prefs.setBool('colorBlind', colorBlind);
+      if (textScale != null) prefs.setDouble('textScale', textScale);
+    }
+    if (widget.onSettingsChanged != null) {
+      widget.onSettingsChanged!(
+        themeMode: themeMode,
+        accentName: accentName,
+        colorBlind: colorBlind,
+        textScale: textScale,
+      );
+    } else {
+      setState(() {});
+    }
+  }
+
   void _startTicker() {
     _ticker?.cancel();
     _liveFor = Duration.zero;
@@ -294,18 +502,18 @@ class _StudioScreenState extends State<StudioScreen> {
     setState(() {});
   }
 
-  Color get _statusColor {
+  Color _statusColor(BuildContext context) {
     final s = _status;
     if (s.startsWith('error') ||
         s.startsWith('failed') ||
         s.startsWith('auth error') ||
         s == 'disconnected' ||
         s == 'reconnect exhausted') {
-      return _liveRed;
+      return _effectiveLiveRed;
     }
-    if (s == 'connected') return _okGreen;
+    if (s == 'connected') return _effectiveOkGreen;
     if (s == 'connecting' || s.startsWith('reconnecting')) return Colors.amber;
-    return _hint;
+    return _hint(context);
   }
 
   static const _schemes = ['rtmp://', 'rtmps://', 'srt://', 'rtsp://', 'udp://'];
@@ -426,7 +634,7 @@ class _StudioScreenState extends State<StudioScreen> {
             });
           }
         } catch (_) {
-          // Non-fatal: filter list sync failure must not break live session.
+          // Non-fatal
         }
       }
     } on PlatformException catch (e) {
@@ -507,7 +715,6 @@ class _StudioScreenState extends State<StudioScreen> {
     return i < 0 ? null : i + 1;
   }
 
-  /// True while a text field owns focus, so hotkeys must not steal the key.
   bool get _editingText {
     final ctx = FocusManager.instance.primaryFocus?.context;
     if (ctx == null || !ctx.mounted) return false;
@@ -515,8 +722,6 @@ class _StudioScreenState extends State<StudioScreen> {
         ctx.findAncestorWidgetOfExactType<EditableText>() != null;
   }
 
-  /// Hardware-keyboard shortcuts, OBS style. Ignored while typing or when a
-  /// dialog/bottom sheet is on top of the studio route.
   KeyEventResult _onHotkey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     if (!_hotkeys) return KeyEventResult.ignored;
@@ -549,7 +754,6 @@ class _StudioScreenState extends State<StudioScreen> {
     _saveSettings();
   }
 
-  /// R: pause/resume recording while live, else flip the record option.
   void _hotkeyRecord() {
     if (_live) {
       _togglePause();
@@ -604,7 +808,6 @@ class _StudioScreenState extends State<StudioScreen> {
     }
   }
 
-  /// Snapshot of the current studio configuration under [name].
   Scene _currentScene(String name) => Scene(
         name: name,
         url: _url.text.trim(),
@@ -659,8 +862,6 @@ class _StudioScreenState extends State<StudioScreen> {
     _saveSettings();
   }
 
-  /// Restores a scene. Live setters apply immediately; when idle only the UI
-  /// state changes and the values take effect at the next start.
   Future<void> _applyScene(Scene scene) async {
     HapticFeedback.selectionClick();
     final previousFilters = _videoFilters.toList();
@@ -695,8 +896,6 @@ class _StudioScreenState extends State<StudioScreen> {
     await OpenObsStream.setChromaSensitivity(scene.chromaSensitivity);
     await OpenObsStream.setAudioVolume(scene.volume);
     await OpenObsStream.setAudioMute(scene.mute);
-    // ponytail: no native setVideoBitrate method exists, so bitrate applies at
-    // the next start (add a channel method when live bitrate changes matter).
     for (final name in previousFilters) {
       if (!scene.filters.contains(name)) await _removeVideoFilter(name);
     }
@@ -783,7 +982,7 @@ class _StudioScreenState extends State<StudioScreen> {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      backgroundColor: _cardBg,
+      backgroundColor: _cardBg(context),
       builder: (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -805,7 +1004,7 @@ class _StudioScreenState extends State<StudioScreen> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.delete_outline_rounded, color: _liveRed),
+              leading: Icon(Icons.delete_outline_rounded, color: _effectiveLiveRed),
               title: const Text('Hapus Scene'),
               onTap: () {
                 Navigator.pop(sheetContext);
@@ -824,14 +1023,14 @@ class _StudioScreenState extends State<StudioScreen> {
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      backgroundColor: _cardBg,
+      backgroundColor: _cardBg(context),
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheet) {
           if (list.isEmpty) {
-            return const SizedBox(
+            return SizedBox(
               height: 160,
               child: Center(
-                child: Text('Belum ada rekaman', style: TextStyle(color: _hint)),
+                child: Text('Belum ada rekaman', style: TextStyle(color: _hint(context))),
               ),
             );
           }
@@ -849,7 +1048,7 @@ class _StudioScreenState extends State<StudioScreen> {
               );
               return ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.movie_rounded, color: _accent),
+                leading: Icon(Icons.movie_rounded, color: _effectiveAccent),
                 title: Text(
                   r['name'] as String? ?? path,
                   maxLines: 1,
@@ -857,7 +1056,7 @@ class _StudioScreenState extends State<StudioScreen> {
                 ),
                 subtitle: Text(
                   '${sizeMb.toStringAsFixed(1)} MB  •  ${modified.toString().substring(0, 16)}',
-                  style: const TextStyle(fontSize: 11, color: _hint),
+                  style: TextStyle(fontSize: 11, color: _hint(context)),
                 ),
                 onTap: () async {
                   final ok = await OpenObsStream.openRecording(path);
@@ -1001,7 +1200,7 @@ class _StudioScreenState extends State<StudioScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.screen_share, size: 40, color: _accent),
+                Icon(Icons.screen_share, size: 40, color: Color(0xFF38BDF8)),
                 SizedBox(height: 8),
                 Text(
                   'Mode Siaran Layar Aktif',
@@ -1010,7 +1209,7 @@ class _StudioScreenState extends State<StudioScreen> {
                 SizedBox(height: 4),
                 Text(
                   'Konten layar Anda sedang disiarkan/direkam',
-                  style: TextStyle(color: _hint, fontSize: 12),
+                  style: TextStyle(color: Color(0x99FFFFFF), fontSize: 12),
                 ),
               ],
             ),
@@ -1029,7 +1228,7 @@ class _StudioScreenState extends State<StudioScreen> {
             Container(
               width: 10,
               height: 10,
-              decoration: const BoxDecoration(color: _accent, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: _effectiveAccent, shape: BoxShape.circle),
             ),
             const SizedBox(width: 8),
             const Text('Open OBS'),
@@ -1049,27 +1248,28 @@ class _StudioScreenState extends State<StudioScreen> {
         autofocus: true,
         onKeyEvent: _onHotkey,
         child: DecoratedBox(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Color(0xFF181818), Color(0xFF0F0F0F)],
+              colors: Theme.of(context).brightness == Brightness.dark
+                  ? const [Color(0xFF181818), Color(0xFF0F0F0F)]
+                  : const [Color(0xFFF1F5F9), Color(0xFFE2E8F0)],
             ),
           ),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              // Landscape / tablet: preview and settings side by side.
               final wide = constraints.maxWidth >= 700;
               final mainCol = <Widget>[
-                _previewCard(),
+                _previewCard(context),
                 const SizedBox(height: 12),
-                _statusBar(),
+                _statusBar(context),
                 const SizedBox(height: 12),
                 _actionBar(),
                 const SizedBox(height: 10),
                 _quickRow(),
                 const SizedBox(height: 10),
-                _scenesRow(),
+                _scenesRow(context),
               ];
               if (!wide) {
                 return ListView(
@@ -1077,7 +1277,7 @@ class _StudioScreenState extends State<StudioScreen> {
                   children: [
                     ...mainCol,
                     const SizedBox(height: 8),
-                    _advancedSettings(),
+                    _advancedSettings(context),
                   ],
                 );
               }
@@ -1093,7 +1293,7 @@ class _StudioScreenState extends State<StudioScreen> {
                   Expanded(
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(0, 16, 16, 16),
-                      children: _settingsCards(),
+                      children: _settingsCards(context),
                     ),
                   ),
                 ],
@@ -1105,89 +1305,90 @@ class _StudioScreenState extends State<StudioScreen> {
     );
   }
 
-  Widget _previewCard() {
+  Widget _previewCard(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AspectRatio(
           aspectRatio: _previewAspect,
           child: AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeOut,
-              decoration: BoxDecoration(
-                color: Colors.black,
-                borderRadius: BorderRadius.circular(_rCard),
-                border: Border.all(
-                  color: _live ? _liveRed : _cardBorder,
-                  width: _live ? 2 : 1,
-                ),
-                boxShadow: _live
-                    ? [
-                        BoxShadow(
-                          color: _liveRed.withAlpha(50),
-                          blurRadius: 20,
-                          spreadRadius: 2,
-                        ),
-                      ]
-                    : [
-                        BoxShadow(
-                          color: Colors.black.withAlpha(100),
-                          blurRadius: 8,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+            decoration: BoxDecoration(
+              color: Colors.black,
+              borderRadius: BorderRadius.circular(_rCard),
+              border: Border.all(
+                color: _live ? _effectiveLiveRed : _cardBorder(context),
+                width: _live ? 2 : 1,
               ),
-              clipBehavior: Clip.antiAlias,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  _preview,
-                  if (_live)
-                    Positioned(
-                      top: 12,
-                      left: 12,
-                      child: _LiveBadge(
-                        text: _fmt(_liveFor),
-                        label: _streamingSession ? 'LIVE' : 'REC',
+              boxShadow: _live
+                  ? [
+                      BoxShadow(
+                        color: _effectiveLiveRed.withAlpha(50),
+                        blurRadius: 20,
+                        spreadRadius: 2,
                       ),
+                    ]
+                  : [
+                      BoxShadow(
+                        color: Colors.black.withAlpha(100),
+                        blurRadius: 8,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                _preview,
+                if (_live)
+                  Positioned(
+                    top: 12,
+                    left: 12,
+                    child: _LiveBadge(
+                      text: _fmt(_liveFor),
+                      label: _streamingSession ? 'LIVE' : 'REC',
+                      color: _effectiveLiveRed,
                     ),
-                  if (_showGuides)
-                    IgnorePointer(
-                      child: Center(
-                        child: FractionallySizedBox(
-                          widthFactor: 0.9,
-                          heightFactor: 0.9,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              border: Border.all(color: Colors.white24),
-                            ),
+                  ),
+                if (_showGuides)
+                  IgnorePointer(
+                    child: Center(
+                      child: FractionallySizedBox(
+                        widthFactor: 0.9,
+                        heightFactor: 0.9,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            border: Border.all(color: Colors.white24),
                           ),
                         ),
                       ),
                     ),
-                  if (_countdownLeft > 0)
-                    Center(
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 250),
-                        transitionBuilder: (child, anim) => ScaleTransition(
-                          scale: anim,
-                          child: FadeTransition(opacity: anim, child: child),
-                        ),
-                        child: Text(
-                          '$_countdownLeft',
-                          key: ValueKey(_countdownLeft),
-                          style: const TextStyle(
-                            fontSize: 72,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
+                  ),
+                if (_countdownLeft > 0)
+                  Center(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 250),
+                      transitionBuilder: (child, anim) => ScaleTransition(
+                        scale: anim,
+                        child: FadeTransition(opacity: anim, child: child),
+                      ),
+                      child: Text(
+                        '$_countdownLeft',
+                        key: ValueKey(_countdownLeft),
+                        style: const TextStyle(
+                          fontSize: 72,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
                         ),
                       ),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
+        ),
         const SizedBox(height: 8),
         Row(
           children: [
@@ -1201,7 +1402,7 @@ class _StudioScreenState extends State<StudioScreen> {
               icon: Icon(
                 _showGuides ? Icons.grid_on_rounded : Icons.grid_off_rounded,
                 size: 18,
-                color: _showGuides ? _accent : _hint,
+                color: _showGuides ? _effectiveAccent : _hint(context),
               ),
               onPressed: () => setState(() => _showGuides = !_showGuides),
             ),
@@ -1223,20 +1424,20 @@ class _StudioScreenState extends State<StudioScreen> {
     );
   }
 
-  Widget _statusBar() {
+  Widget _statusBar(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: _cardBg,
+        color: _cardBg(context),
         borderRadius: BorderRadius.circular(_rCtl),
-        border: Border.all(color: _cardBorder),
+        border: Border.all(color: _cardBorder(context)),
       ),
       child: Row(
         children: [
           Icon(
             _live ? Icons.sensors : Icons.sensors_off,
             size: 16,
-            color: _live ? _liveRed : _hint,
+            color: _live ? _effectiveLiveRed : _hint(context),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -1244,7 +1445,7 @@ class _StudioScreenState extends State<StudioScreen> {
               _status,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13, color: _statusColor, fontWeight: FontWeight.w500),
+              style: TextStyle(fontSize: 13, color: _statusColor(context), fontWeight: FontWeight.w500),
             ),
           ),
           if (_stats.isNotEmpty)
@@ -1252,20 +1453,20 @@ class _StudioScreenState extends State<StudioScreen> {
               _stats,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: _accent,
-                fontFeatures: [FontFeature.tabularFigures()],
+                color: _effectiveAccent,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           if (_live) ...[
             const SizedBox(width: 8),
             Text(
               '${_fps}fps ${_dropped}d',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: _hint,
-                fontFeatures: [FontFeature.tabularFigures()],
+                color: _hint(context),
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ],
@@ -1274,61 +1475,59 @@ class _StudioScreenState extends State<StudioScreen> {
     );
   }
 
-  /// One primary CTA: GO LIVE/record when idle, Stop and Pause/Resume while running.
   Widget _actionBar() {
     final running = _live || _starting;
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 250),
       child: running
-              ? Row(
-                  key: const ValueKey('running-controls'),
-                  children: [
-                    Expanded(
-                      flex: 2,
-                      child: FilledButton.icon(
-                        onPressed: _stop,
-                        icon: const Icon(Icons.stop_rounded, size: 20),
-                        label: Text(_starting && !_live ? 'Batal' : 'Stop'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF322222),
-                          foregroundColor: _liveRed,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCtl)),
-                        ),
-                      ),
-                    ),
-                    if (_live && _record) ...[
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: _togglePause,
-                          icon: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded, size: 18),
-                          label: Text(_paused ? 'Lanjut' : 'Pause'),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            side: const BorderSide(color: _cardBorder),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCtl)),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                )
-              : SizedBox(
-                  key: const ValueKey('go'),
-                  width: double.infinity,
+          ? Row(
+              key: const ValueKey('running-controls'),
+              children: [
+                Expanded(
+                  flex: 2,
                   child: FilledButton.icon(
-                    onPressed: _start,
-                    icon: const Icon(Icons.fiber_manual_record, size: 18),
-                    label: Text(_target.isEmpty ? 'Mulai Rekam' : 'Mulai Siaran'),
+                    onPressed: _stop,
+                    icon: const Icon(Icons.stop_rounded, size: 20),
+                    label: Text(_starting && !_live ? 'Batal' : 'Stop'),
                     style: FilledButton.styleFrom(
-                      backgroundColor: _liveRed,
-                      foregroundColor: Colors.white,
+                      backgroundColor: _effectiveLiveRed.withAlpha(30),
+                      foregroundColor: _effectiveLiveRed,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCtl)),
                     ),
                   ),
                 ),
+                if (_live && _record) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _togglePause,
+                      icon: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded, size: 18),
+                      label: Text(_paused ? 'Lanjut' : 'Pause'),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCtl)),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            )
+          : SizedBox(
+              key: const ValueKey('go'),
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _start,
+                icon: const Icon(Icons.fiber_manual_record, size: 18),
+                label: Text(_target.isEmpty ? 'Mulai Rekam' : 'Mulai Siaran'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: _effectiveLiveRed,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCtl)),
+                ),
+              ),
+            ),
     );
   }
 
@@ -1352,15 +1551,13 @@ class _StudioScreenState extends State<StudioScreen> {
         label: Text(label, style: const TextStyle(fontSize: 12)),
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.symmetric(vertical: 12),
-          side: const BorderSide(color: _cardBorder),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCtl)),
         ),
       ),
     );
   }
 
-  /// One shortcut row: key cap plus its Indonesian description.
-  Widget _hotkeyRow(String keys, String label) {
+  Widget _hotkeyRow(BuildContext context, String keys, String label) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -1369,46 +1566,45 @@ class _StudioScreenState extends State<StudioScreen> {
             width: 52,
             padding: const EdgeInsets.symmetric(vertical: 3),
             decoration: BoxDecoration(
-              color: const Color(0xFF141414),
+              color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF141414) : const Color(0xFFF1F5F9),
               borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: _cardBorder),
+              border: Border.all(color: _cardBorder(context)),
             ),
             child: Text(
               keys,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w700,
                 fontFamily: 'monospace',
-                color: _accent,
+                color: _effectiveAccent,
               ),
             ),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(label, style: const TextStyle(fontSize: 12, color: Colors.white70)),
+            child: Text(label, style: TextStyle(fontSize: 12, color: _hint(context))),
           ),
         ],
       ),
     );
   }
 
-  /// OBS-style scene chips: tap to apply, long-press to rename or delete.
-  Widget _scenesRow() {
+  Widget _scenesRow(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
       decoration: BoxDecoration(
-        color: _cardBg,
+        color: _cardBg(context),
         borderRadius: BorderRadius.circular(_rCtl),
-        border: Border.all(color: _cardBorder),
+        border: Border.all(color: _cardBorder(context)),
       ),
       child: Row(
         children: [
           Expanded(
             child: _scenes.isEmpty
-                ? const Text(
+                ? Text(
                     'Belum ada scene. Atur studio lalu simpan.',
-                    style: TextStyle(fontSize: 11, color: _hint),
+                    style: TextStyle(fontSize: 11, color: _hint(context)),
                   )
                 : SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
@@ -1450,8 +1646,7 @@ class _StudioScreenState extends State<StudioScreen> {
     );
   }
 
-  /// Collapsed "Pengaturan" section used in portrait.
-  Widget _advancedSettings() {
+  Widget _advancedSettings(BuildContext context) {
     return Theme(
       data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
       child: ExpansionTile(
@@ -1460,19 +1655,94 @@ class _StudioScreenState extends State<StudioScreen> {
         maintainState: true,
         shape: const Border(),
         collapsedShape: const Border(),
-        leading: const Icon(Icons.tune_rounded, size: 20, color: _accent),
+        leading: Icon(Icons.tune_rounded, size: 20, color: _effectiveAccent),
         title: const Text('Pengaturan', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-        subtitle: const Text(
-          'Destinasi, video, audio, overlay',
-          style: TextStyle(fontSize: 11, color: _hint),
+        subtitle: Text(
+          'Destinasi, video, audio, overlay, tampilan',
+          style: TextStyle(fontSize: 11, color: _hint(context)),
         ),
-        children: _settingsCards(),
+        children: _settingsCards(context),
       ),
     );
   }
 
-  List<Widget> _settingsCards() {
+  List<Widget> _settingsCards(BuildContext context) {
     return [
+      const _SectionHeader(title: 'Tampilan & Aksesibilitas', icon: Icons.palette_rounded),
+      const SizedBox(height: 8),
+      _SettingsCard(
+        children: [
+          Row(
+            children: [
+              const Expanded(child: Text('Mode Tema', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
+              DropdownButton<ThemeMode>(
+                value: widget.themeMode,
+                underline: const SizedBox.shrink(),
+                dropdownColor: _cardBg(context),
+                items: const [
+                  DropdownMenuItem(value: ThemeMode.dark, child: Text('Gelap', style: TextStyle(fontSize: 13))),
+                  DropdownMenuItem(value: ThemeMode.light, child: Text('Terang', style: TextStyle(fontSize: 13))),
+                  DropdownMenuItem(value: ThemeMode.system, child: Text('Sistem', style: TextStyle(fontSize: 13))),
+                ],
+                onChanged: (m) {
+                  if (m != null) _updateThemeSettings(themeMode: m);
+                },
+              ),
+            ],
+          ),
+          const Divider(),
+          Row(
+            children: [
+              const Expanded(child: Text('Warna Aksen', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
+              DropdownButton<String>(
+                value: widget.accentName,
+                underline: const SizedBox.shrink(),
+                dropdownColor: _cardBg(context),
+                items: const [
+                  DropdownMenuItem(value: 'Merah', child: Text('Merah', style: TextStyle(fontSize: 13))),
+                  DropdownMenuItem(value: 'Biru', child: Text('Biru', style: TextStyle(fontSize: 13))),
+                  DropdownMenuItem(value: 'Hijau', child: Text('Hijau', style: TextStyle(fontSize: 13))),
+                  DropdownMenuItem(value: 'Ungu', child: Text('Ungu', style: TextStyle(fontSize: 13))),
+                  DropdownMenuItem(value: 'Oranye', child: Text('Oranye', style: TextStyle(fontSize: 13))),
+                ],
+                onChanged: (a) {
+                  if (a != null) _updateThemeSettings(accentName: a);
+                },
+              ),
+            ],
+          ),
+          const Divider(),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Mode Buta Warna', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            subtitle: Text('Ganti status hijau/merah dengan biru/oranye kontras tinggi', style: TextStyle(fontSize: 11, color: _hint(context))),
+            value: widget.colorBlind,
+            onChanged: (v) => _updateThemeSettings(colorBlind: v),
+          ),
+          const Divider(),
+          Row(
+            children: [
+              const Text('Skala Teks', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Slider(
+                  value: widget.textScale,
+                  min: 0.9,
+                  max: 1.3,
+                  divisions: 4,
+                  label: '${widget.textScale.toStringAsFixed(1)}x',
+                  onChanged: (v) => _updateThemeSettings(textScale: v),
+                ),
+              ),
+              SizedBox(
+                width: 48,
+                child: Text('${widget.textScale.toStringAsFixed(1)}x', style: TextStyle(fontSize: 12, fontFamily: 'monospace', color: _effectiveAccent)),
+              ),
+            ],
+          ),
+        ],
+      ),
+      const SizedBox(height: 20),
       const _SectionHeader(title: 'Destinasi & Koneksi', icon: Icons.hub_rounded),
       const SizedBox(height: 8),
       _SettingsCard(
@@ -1506,7 +1776,7 @@ class _StudioScreenState extends State<StudioScreen> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Auto-Reconnect', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            subtitle: const Text('Otomatis coba sambung ulang 3x jika terputus', style: TextStyle(fontSize: 11, color: _hint)),
+            subtitle: Text('Otomatis coba sambung ulang 3x jika terputus', style: TextStyle(fontSize: 11, color: _hint(context))),
             value: _reconnect,
             onChanged: (v) => setState(() {
               _reconnect = v;
@@ -1523,7 +1793,7 @@ class _StudioScreenState extends State<StudioScreen> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Rekam Layar (Screen Capture)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            subtitle: const Text('Siarkan layar HP alih-alih kamera depan/belakang', style: TextStyle(fontSize: 11, color: _hint)),
+            subtitle: Text('Siarkan layar HP alih-alih kamera depan/belakang', style: TextStyle(fontSize: 11, color: _hint(context))),
             value: _screen,
             onChanged: (v) => setState(() {
               _screen = v;
@@ -1534,7 +1804,7 @@ class _StudioScreenState extends State<StudioScreen> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Simpan Rekaman ke File', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            subtitle: const Text('Simpan salinan lokal bersamaan dengan siaran', style: TextStyle(fontSize: 11, color: _hint)),
+            subtitle: Text('Simpan salinan lokal bersamaan dengan siaran', style: TextStyle(fontSize: 11, color: _hint(context))),
             value: _record,
             onChanged: (v) => setState(() {
               _record = v;
@@ -1547,7 +1817,7 @@ class _StudioScreenState extends State<StudioScreen> {
               DropdownButton<String>(
                 value: _recordingFormat,
                 underline: const SizedBox.shrink(),
-                dropdownColor: _cardBg,
+                dropdownColor: _cardBg(context),
                 items: [
                   for (final entry in _formatLabels.entries)
                     DropdownMenuItem(
@@ -1577,13 +1847,13 @@ class _StudioScreenState extends State<StudioScreen> {
                   Expanded(
                     child: Text(
                       'Path: $_recordPath',
-                      style: const TextStyle(fontSize: 10, color: _hint, fontFamily: 'monospace'),
+                      style: TextStyle(fontSize: 10, color: _hint(context), fontFamily: 'monospace'),
                     ),
                   ),
                   IconButton(
                     tooltip: 'Salin path',
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.copy_rounded, size: 14, color: _hint),
+                    icon: Icon(Icons.copy_rounded, size: 14, color: _hint(context)),
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: _recordPath));
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -1599,7 +1869,7 @@ class _StudioScreenState extends State<StudioScreen> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Encoder HEVC (H.265)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            subtitle: const Text('Kompresi tinggi, hemat bandwidth (opsional)', style: TextStyle(fontSize: 11, color: _hint)),
+            subtitle: Text('Kompresi tinggi, hemat bandwidth (opsional)', style: TextStyle(fontSize: 11, color: _hint(context))),
             value: _hevc,
             onChanged: (v) => setState(() {
               _hevc = v;
@@ -1610,7 +1880,7 @@ class _StudioScreenState extends State<StudioScreen> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Mirror Preview Kamera', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            subtitle: const Text('Cerminkan tampilan preview (hasil akhir tetap normal)', style: TextStyle(fontSize: 11, color: _hint)),
+            subtitle: Text('Cerminkan tampilan preview (hasil akhir tetap normal)', style: TextStyle(fontSize: 11, color: _hint(context))),
             value: _mirror,
             onChanged: (v) {
               setState(() => _mirror = v);
@@ -1622,7 +1892,7 @@ class _StudioScreenState extends State<StudioScreen> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Countdown 3 Detik', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            subtitle: const Text('Hitung mundur sebelum live/rekam dimulai', style: TextStyle(fontSize: 11, color: _hint)),
+            subtitle: Text('Hitung mundur sebelum live/rekam dimulai', style: TextStyle(fontSize: 11, color: _hint(context))),
             value: _countdown,
             onChanged: (v) => setState(() {
               _countdown = v;
@@ -1646,7 +1916,7 @@ class _StudioScreenState extends State<StudioScreen> {
               DropdownButton<QualityPreset>(
                 value: _quality,
                 underline: const SizedBox.shrink(),
-                dropdownColor: _cardBg,
+                dropdownColor: _cardBg(context),
                 items: [
                   for (final q in QualityPreset.all)
                     DropdownMenuItem(value: q, child: Text(q.label, style: const TextStyle(fontSize: 13))),
@@ -1666,7 +1936,7 @@ class _StudioScreenState extends State<StudioScreen> {
           const SizedBox(height: 8),
           Row(
             children: [
-              const Text('Bitrate', style: TextStyle(fontSize: 13, color: _hint)),
+              Text('Bitrate', style: TextStyle(fontSize: 13, color: _hint(context))),
               const SizedBox(width: 12),
               Expanded(
                 child: Slider(
@@ -1680,7 +1950,7 @@ class _StudioScreenState extends State<StudioScreen> {
               ),
               SizedBox(
                 width: 54,
-                child: Text('$_bitrateKbps k', style: const TextStyle(fontSize: 12, fontFamily: 'monospace', color: _accent)),
+                child: Text('$_bitrateKbps k', style: TextStyle(fontSize: 12, fontFamily: 'monospace', color: _effectiveAccent)),
               ),
             ],
           ),
@@ -1688,9 +1958,9 @@ class _StudioScreenState extends State<StudioScreen> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Bitrate Adaptif', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            subtitle: const Text(
+            subtitle: Text(
               'Turunkan bitrate otomatis saat koneksi tidak stabil, naik lagi setelah 30 detik stabil',
-              style: TextStyle(fontSize: 11, color: _hint),
+              style: TextStyle(fontSize: 11, color: _hint(context)),
             ),
             value: _adaptiveBitrate,
             onChanged: (v) {
@@ -1709,7 +1979,7 @@ class _StudioScreenState extends State<StudioScreen> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Peredam Bising & Echo (DSP)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            subtitle: const Text('Pembersih suara mikrofon bawaan', style: TextStyle(fontSize: 11, color: _hint)),
+            subtitle: Text('Pembersih suara mikrofon bawaan', style: TextStyle(fontSize: 11, color: _hint(context))),
             value: _filters,
             onChanged: (v) => setState(() {
               _filters = v;
@@ -1721,7 +1991,7 @@ class _StudioScreenState extends State<StudioScreen> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Audio Internal (Android 10+)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-              subtitle: const Text('Tangkap suara game/aplikasi saat rekam layar', style: TextStyle(fontSize: 11, color: _hint)),
+              subtitle: Text('Tangkap suara game/aplikasi saat rekam layar', style: TextStyle(fontSize: 11, color: _hint(context))),
               value: _internalAudio,
               onChanged: (v) => setState(() {
                 _internalAudio = v;
@@ -1733,24 +2003,24 @@ class _StudioScreenState extends State<StudioScreen> {
           const SizedBox(height: 4),
           Row(
             children: [
-              const Icon(Icons.settings_voice_rounded, size: 14, color: _hint),
+              Icon(Icons.settings_voice_rounded, size: 14, color: _hint(context)),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   _screen && _internalAudio
                       ? 'Sumber audio: internal layar + mikrofon'
                       : 'Sumber audio: mikrofon kamera',
-                  style: const TextStyle(fontSize: 11, color: _hint),
+                  style: TextStyle(fontSize: 11, color: _hint(context)),
                 ),
               ),
             ],
           ),
           if (!_screen)
-            const Padding(
-              padding: EdgeInsets.only(top: 4),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
               child: Text(
                 'Audio internal layar hanya tersedia di mode Rekam Layar (butuh izin proyeksi layar).',
-                style: TextStyle(fontSize: 10, color: _hint),
+                style: TextStyle(fontSize: 10, color: _hint(context)),
               ),
             ),
           const SizedBox(height: 8),
@@ -1764,8 +2034,8 @@ class _StudioScreenState extends State<StudioScreen> {
                   style: const TextStyle(fontSize: 12),
                 ),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: _muted ? _liveRed : _okGreen,
-                  side: BorderSide(color: _muted ? _liveRed : _cardBorder),
+                  foregroundColor: _muted ? _effectiveLiveRed : _effectiveOkGreen,
+                  side: BorderSide(color: _muted ? _effectiveLiveRed : _cardBorder(context)),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCtl)),
                 ),
@@ -1773,7 +2043,7 @@ class _StudioScreenState extends State<StudioScreen> {
               const Spacer(),
               Text(
                 '$_volume%',
-                style: const TextStyle(fontSize: 12, fontFamily: 'monospace', color: _accent),
+                style: TextStyle(fontSize: 12, fontFamily: 'monospace', color: _effectiveAccent),
               ),
             ],
           ),
@@ -1791,8 +2061,7 @@ class _StudioScreenState extends State<StudioScreen> {
               _saveSettings();
             },
           ),
-          // Live VU meter: only this subtree rebuilds at 10 Hz.
-          _VuMeter(level: _level),
+          _VuMeter(level: _level, effectiveLiveRed: _effectiveLiveRed, effectiveAccent: _effectiveAccent, hintColor: _hint(context)),
         ],
       ),
       const SizedBox(height: 20),
@@ -1803,9 +2072,9 @@ class _StudioScreenState extends State<StudioScreen> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Aktifkan Hotkey', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            subtitle: const Text(
+            subtitle: Text(
               'Shortcut keyboard hardware, diabaikan saat mengetik atau dialog terbuka',
-              style: TextStyle(fontSize: 11, color: _hint),
+              style: TextStyle(fontSize: 11, color: _hint(context)),
             ),
             value: _hotkeys,
             onChanged: (v) => setState(() {
@@ -1814,11 +2083,11 @@ class _StudioScreenState extends State<StudioScreen> {
             }),
           ),
           const Divider(),
-          _hotkeyRow('Space', 'Mulai / stop siaran atau rekaman'),
-          _hotkeyRow('M', 'Mute mikrofon'),
-          _hotkeyRow('R', 'Rekam on/off'),
-          _hotkeyRow('F', 'Flip kamera'),
-          _hotkeyRow('1-9', 'Terapkan scene N'),
+          _hotkeyRow(context, 'Space', 'Mulai / stop siaran atau rekaman'),
+          _hotkeyRow(context, 'M', 'Mute mikrofon'),
+          _hotkeyRow(context, 'R', 'Rekam on/off'),
+          _hotkeyRow(context, 'F', 'Flip kamera'),
+          _hotkeyRow(context, '1-9', 'Terapkan scene N'),
         ],
       ),
       const SizedBox(height: 20),
@@ -1832,7 +2101,7 @@ class _StudioScreenState extends State<StudioScreen> {
               DropdownButton<String>(
                 value: _corner,
                 underline: const SizedBox.shrink(),
-                dropdownColor: _cardBg,
+                dropdownColor: _cardBg(context),
                 items: const [
                   DropdownMenuItem(value: 'topLeft', child: Text('Kiri Atas')),
                   DropdownMenuItem(value: 'topRight', child: Text('Kanan Atas')),
@@ -1852,7 +2121,7 @@ class _StudioScreenState extends State<StudioScreen> {
           const SizedBox(height: 8),
           Row(
             children: [
-              const Text('Ukuran Logo', style: TextStyle(fontSize: 13, color: _hint)),
+              Text('Ukuran Logo', style: TextStyle(fontSize: 13, color: _hint(context))),
               const SizedBox(width: 12),
               Expanded(
                 child: Slider(
@@ -1871,7 +2140,7 @@ class _StudioScreenState extends State<StudioScreen> {
               ),
               IconButton(
                 tooltip: 'Hapus Semua Overlay',
-                icon: const Icon(Icons.delete_outline_rounded, color: _hint),
+                icon: Icon(Icons.delete_outline_rounded, color: _hint(context)),
                 onPressed: () {
                   setState(() => _overlayText = '');
                   _textOverlay.clear();
@@ -1938,7 +2207,7 @@ class _StudioScreenState extends State<StudioScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Sensitivitas', style: TextStyle(fontSize: 11, color: _hint)),
+                    Text('Sensitivitas', style: TextStyle(fontSize: 11, color: _hint(context))),
                     Slider(
                       value: _chromaSensitivity,
                       min: 0.1,
@@ -1965,9 +2234,9 @@ class _StudioScreenState extends State<StudioScreen> {
       _SettingsCard(
         children: [
           if (_videoFilters.isEmpty)
-            const Text(
+            Text(
               'Belum ada filter aktif.',
-              style: TextStyle(fontSize: 12, color: _hint),
+              style: TextStyle(fontSize: 12, color: _hint(context)),
             )
           else
             Wrap(
@@ -2005,16 +2274,16 @@ class _StudioScreenState extends State<StudioScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(_rCtl),
-                      border: Border.all(color: _cardBorder),
+                      border: Border.all(color: _cardBorder(context)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.add_rounded, size: 16, color: _live ? Colors.white : _hint),
+                        Icon(Icons.add_rounded, size: 16, color: _live ? Colors.white : _hint(context)),
                         const SizedBox(width: 6),
                         Text(
                           'Tambah Filter',
-                          style: TextStyle(fontSize: 12, color: _live ? Colors.white : _hint),
+                          style: TextStyle(fontSize: 12, color: _live ? Colors.white : _hint(context)),
                         ),
                       ],
                     ),
@@ -2030,11 +2299,11 @@ class _StudioScreenState extends State<StudioScreen> {
             ],
           ),
           if (!_live)
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
               child: Text(
                 'Mulai siaran atau rekam untuk mengaktifkan filter video.',
-                style: TextStyle(fontSize: 11, color: _hint),
+                style: TextStyle(fontSize: 11, color: _hint(context)),
               ),
             ),
         ],
@@ -2054,15 +2323,15 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: 16, color: _accent),
+        Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
         const SizedBox(width: 8),
         Text(
           title.toUpperCase(),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
             letterSpacing: 1.2,
-            color: Colors.white70,
+            color: Theme.of(context).brightness == Brightness.dark ? Colors.white70 : Colors.black87,
           ),
         ),
       ],
@@ -2077,23 +2346,27 @@ class _SettingsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+    final cardBorder = isDark ? const Color(0xFF2D2D2D) : const Color(0xFFCBD5E1);
+
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(_rCard),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withAlpha(80),
+            color: Colors.black.withAlpha(isDark ? 80 : 20),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
         ],
       ),
       child: Material(
-        color: _cardBg,
+        color: cardBg,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(_rCard),
-          side: const BorderSide(color: _cardBorder),
+          side: BorderSide(color: cardBorder),
         ),
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -2108,20 +2381,21 @@ class _SettingsCard extends StatelessWidget {
 }
 
 class _LiveBadge extends StatelessWidget {
-  const _LiveBadge({required this.text, this.label = 'LIVE'});
+  const _LiveBadge({required this.text, this.label = 'LIVE', required this.color});
 
   final String text;
   final String label;
+  final Color color;
 
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: _liveRed,
+          color: color,
           borderRadius: BorderRadius.circular(6),
           boxShadow: [
             BoxShadow(
-              color: _liveRed.withAlpha(100),
+              color: color.withAlpha(100),
               blurRadius: 8,
             ),
           ],
@@ -2153,11 +2427,18 @@ class _LiveBadge extends StatelessWidget {
       );
 }
 
-/// OBS-style VU meter: dBFS scale (-60..0), numeric level and peak hold.
 class _VuMeter extends StatefulWidget {
-  const _VuMeter({required this.level});
+  const _VuMeter({
+    required this.level,
+    required this.effectiveLiveRed,
+    required this.effectiveAccent,
+    required this.hintColor,
+  });
 
   final ValueListenable<int> level;
+  final Color effectiveLiveRed;
+  final Color effectiveAccent;
+  final Color hintColor;
 
   @override
   State<_VuMeter> createState() => _VuMeterState();
@@ -2189,7 +2470,7 @@ class _VuMeterState extends State<_VuMeter> {
       _db = db;
       if (db >= _peak) {
         _peak = db;
-        _holdTicks = 15; // 1.5 s at the native 10 Hz meter rate.
+        _holdTicks = 15;
       } else if (_holdTicks > 0) {
         _holdTicks--;
       } else {
@@ -2198,7 +2479,7 @@ class _VuMeterState extends State<_VuMeter> {
     });
   }
 
-  Color get _color => _db > -6 ? _liveRed : _db > -18 ? Colors.amber : _accent;
+  Color get _color => _db > -6 ? widget.effectiveLiveRed : _db > -18 ? Colors.amber : widget.effectiveAccent;
 
   @override
   Widget build(BuildContext context) {
@@ -2209,7 +2490,7 @@ class _VuMeterState extends State<_VuMeter> {
         children: [
           Row(
             children: [
-              const Icon(Icons.graphic_eq, size: 14, color: _hint),
+              Icon(Icons.graphic_eq, size: 14, color: widget.hintColor),
               const SizedBox(width: 8),
               Expanded(
                 child: ClipRRect(
@@ -2217,7 +2498,7 @@ class _VuMeterState extends State<_VuMeter> {
                   child: LinearProgressIndicator(
                     value: fill,
                     minHeight: 8,
-                    backgroundColor: const Color(0xFF2A2A2A),
+                    backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF2A2A2A) : const Color(0xFFE2E8F0),
                     valueColor: AlwaysStoppedAnimation(_color),
                   ),
                 ),
@@ -2228,11 +2509,11 @@ class _VuMeterState extends State<_VuMeter> {
                 child: Text(
                   '${_db.toStringAsFixed(1)} dB',
                   textAlign: TextAlign.right,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontFamily: 'monospace',
-                    color: Colors.white70,
-                    fontFeatures: [FontFeature.tabularFigures()],
+                    color: Theme.of(context).brightness == Brightness.dark ? Colors.white70 : Colors.black87,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ),
@@ -2244,14 +2525,14 @@ class _VuMeterState extends State<_VuMeter> {
               const SizedBox(width: 22),
               Text(
                 'Peak ${_peak.toStringAsFixed(1)} dB',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 10,
-                  color: _hint,
-                  fontFeatures: [FontFeature.tabularFigures()],
+                  color: widget.hintColor,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
               const Spacer(),
-              const Text('-60..0 dB', style: TextStyle(fontSize: 10, color: _hint)),
+              Text('-60..0 dB', style: TextStyle(fontSize: 10, color: widget.hintColor)),
             ],
           ),
         ],

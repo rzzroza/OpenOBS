@@ -597,4 +597,47 @@ void main() {
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
   });
+
+  testWidgets('tema dan aksen dapat diubah dan tersimpan', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({});
+
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+
+    // Default: tema gelap, aksen Merah.
+    MaterialApp app() => tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app().themeMode, ThemeMode.dark);
+    final defaultAccent = const Color(0xFFEF4444);
+    expect(
+      app().darkTheme!.colorScheme.primary,
+      ColorScheme.fromSeed(seedColor: defaultAccent).primary,
+    );
+
+    await tester.tap(find.text('Pengaturan'));
+    await tester.pumpAndSettle();
+
+    // Ganti tema ke Terang.
+    await tester.tap(find.text('Gelap'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Terang').last);
+    await tester.pumpAndSettle();
+    expect(app().themeMode, ThemeMode.light);
+    expect((await SharedPreferences.getInstance()).getString('themeMode'), 'light');
+
+    // Ganti aksen ke Biru: seed theme ikut berubah dan tersimpan.
+    await tester.tap(find.text('Merah'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Biru').last);
+    await tester.pumpAndSettle();
+    final blueAccent = const Color(0xFF38BDF8);
+    expect(
+      app().darkTheme!.colorScheme.primary,
+      ColorScheme.fromSeed(seedColor: blueAccent).primary,
+    );
+    expect((await SharedPreferences.getInstance()).getString('accent'), 'Biru');
+  });
 }
