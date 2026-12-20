@@ -7,11 +7,34 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   Future<void> selectTab(WidgetTester tester, String tab) async {
-    final chip = find.byKey(ValueKey('settingsTab-$tab'));
-    await tester.ensureVisible(chip);
+    final tile = find.byKey(ValueKey('settingsCategory-$tab'));
+    if (tile.evaluate().isEmpty) {
+      final back = find.byKey(const ValueKey('settingsBack'));
+      if (back.evaluate().isNotEmpty) {
+        await tester.tap(back);
+        await tester.pumpAndSettle();
+      }
+    }
+    await tester.ensureVisible(tile);
     await tester.pumpAndSettle();
-    await tester.tap(chip);
+    await tester.tap(tile);
     await tester.pumpAndSettle();
+  }
+
+  Future<void> openSettings(WidgetTester tester) async {
+    final entry = find.byKey(const ValueKey('openSettings'));
+    await tester.ensureVisible(entry);
+    await tester.pumpAndSettle();
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> closeSettings(WidgetTester tester) async {
+    final back = find.byKey(const ValueKey('settingsBack'));
+    while (back.evaluate().isNotEmpty) {
+      await tester.tap(back);
+      await tester.pumpAndSettle();
+    }
   }
 
   test('tier perangkat: flagship hanya jika RAM besar dan SoC kelas atas', () {
@@ -43,6 +66,7 @@ void main() {
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
 
+    await selectTab(tester, 'Video');
     expect(find.text('Rekam Layar (Screen Capture)'), findsOneWidget);
     await selectTab(tester, 'Output');
     expect(find.byType(TextField), findsWidgets);
@@ -66,6 +90,7 @@ void main() {
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
 
+    await selectTab(tester, 'Video');
     expect(find.text('VIDEO'), findsOneWidget);
     await selectTab(tester, 'Output');
     expect(find.text('OUTPUT'), findsOneWidget);
@@ -165,15 +190,13 @@ void main() {
     expect(find.text('Sepia'), findsNothing);
 
     // Start a mocked stream so the filter controls become active.
+    await closeSettings(tester);
     await tester.tap(find.text('Mulai Rekam'));
     await tester.pumpAndSettle();
     expect(find.text('Stop'), findsOneWidget);
 
-    // Going live can rebuild the settings tile; re-expand if it collapsed.
-    if (find.text('Tambah Filter').evaluate().isEmpty) {
-      await tester.tap(find.text('Pengaturan'));
-      await tester.pumpAndSettle();
-    }
+    await openSettings(tester);
+    await selectTab(tester, 'Overlay');
     await tester.tap(find.text('Tambah Filter'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'Sepia'));
@@ -195,6 +218,7 @@ void main() {
     expect(sent('clearVideoFilters'), isTrue);
     expect(find.widgetWithText(InputChip, 'Sepia'), findsNothing);
 
+    await closeSettings(tester);
     await tester.tap(find.text('Stop'));
     await tester.pumpAndSettle();
     expect(find.text('Mulai Rekam'), findsOneWidget);
@@ -471,6 +495,7 @@ void main() {
     expect(mirrorTile().value, isTrue);
 
     // Simpan sebagai scene.
+    await closeSettings(tester);
     await tester.tap(find.text('Simpan Scene'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), 'Scene Tes');
@@ -479,6 +504,7 @@ void main() {
     expect(find.text('Scene Tes'), findsOneWidget);
 
     // Ubah nilai.
+    await openSettings(tester);
     await selectTab(tester, 'Overlay');
     await tester.enterText(overlayField, 'Teks lain');
     await tester.tap(find.text('Pasang'));
@@ -489,11 +515,15 @@ void main() {
     expect(mirrorTile().value, isFalse);
 
     // Terapkan scene: nilai lama kembali.
+    await closeSettings(tester);
     await tester.tap(find.widgetWithText(ChoiceChip, 'Scene Tes'));
     await tester.pumpAndSettle();
+    await openSettings(tester);
+    await selectTab(tester, 'Video');
     expect(mirrorTile().value, isTrue);
     await selectTab(tester, 'Overlay');
     expect(tester.widget<TextField>(overlayField).controller!.text, 'Halo scene');
+    await closeSettings(tester);
     expect(
       tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Scene Tes')).selected,
       isTrue,
@@ -727,6 +757,7 @@ void main() {
     expect(calls.any((c) => c.method == 'setAudioMute'), isFalse);
 
     // Bottom sheet terbuka: hotkey diabaikan.
+    await closeSettings(tester);
     await tester.longPress(find.widgetWithText(ChoiceChip, 'Scene Hotkey'));
     await tester.pumpAndSettle();
     expect(find.text('Terapkan Scene'), findsOneWidget);
@@ -891,12 +922,15 @@ void main() {
     sizeSlider().onChangeEnd!(48);
     await tester.pumpAndSettle();
 
+    await closeSettings(tester);
     await tester.tap(find.text('Simpan Scene'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), 'Overlay Tes');
     await tester.tap(find.text('Simpan'));
     await tester.pumpAndSettle();
 
+    await openSettings(tester);
+    await selectTab(tester, 'Overlay');
     // Ubah lagi lalu terapkan scene: nilai lama kembali.
     sizeSlider().onChanged!(60);
     await tester.pump();
@@ -904,8 +938,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(sizeSlider().value, 60);
 
+    await closeSettings(tester);
     await tester.tap(find.widgetWithText(ChoiceChip, 'Overlay Tes'));
     await tester.pumpAndSettle();
+    await openSettings(tester);
+    await selectTab(tester, 'Overlay');
     expect(sizeSlider().value, 48);
 
     final prefs = await SharedPreferences.getInstance();
@@ -1277,6 +1314,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
+    await selectTab(tester, 'Video');
     expect(find.text('Mode Performa'), findsOneWidget);
     await tester.tap(find.text('Performa Maksimal'));
     await tester.pumpAndSettle();
@@ -1293,6 +1331,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
+    await selectTab(tester, 'Video');
     expect(find.text('Hardware Encoder'), findsOneWidget);
     await tester.ensureVisible(find.text('AVC (H.264)'));
     await tester.pumpAndSettle();

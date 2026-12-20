@@ -362,6 +362,7 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _checkingUpdate = false;
   String _deviceTier = '';
   int _settingsTab = 0;
+  int _settingsView = 0; // 0 = dashboard, 1 = daftar kategori, 2 = sub-halaman
   bool _starting = false;
   bool _stopping = false;
   bool _streamingSession = false;
@@ -1847,8 +1848,24 @@ class _StudioScreenState extends State<StudioScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
+    final settingsOpen = _settingsView > 0;
+    return PopScope(
+      canPop: !settingsOpen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _settingsView = _settingsView == 2 ? 1 : 0);
+      },
+      child: Scaffold(
+      appBar: settingsOpen
+          ? AppBar(
+              leading: IconButton(
+                key: const ValueKey('settingsBack'),
+                tooltip: 'Kembali',
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: () => setState(() => _settingsView = _settingsView == 2 ? 1 : 0),
+              ),
+              title: Text(_settingsView == 2 ? _settingsTabs[_settingsTab].$1 : 'Pengaturan'),
+            )
+          : AppBar(
         title: Row(
           children: [
             Container(
@@ -1880,7 +1897,9 @@ class _StudioScreenState extends State<StudioScreen> {
       body: Focus(
         autofocus: true,
         onKeyEvent: _onHotkey,
-        child: DecoratedBox(
+        child: settingsOpen
+            ? _settingsBody(context)
+            : DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
@@ -1890,73 +1909,47 @@ class _StudioScreenState extends State<StudioScreen> {
                   : const [Color(0xFFF1F5F9), Color(0xFFE2E8F0)],
             ),
           ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final wide = constraints.maxWidth >= 700;
-              final mainCol = <Widget>[
-                // Telemetry HUD banner - visible only when live
-                if (_live)
-                  Container(
-                    color: Color(0xFF181818),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.remove, size: 14, color: Colors.amber),
-                        const SizedBox(width: 6),
-                        Text('_videoFps fps, $_bitrateKbps kbps',
-                            style: TextStyle(fontSize: 11, color: Colors.amber)),
-                      ],
-                    ),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              // Banner telemetri HUD - hanya saat siaran.
+              if (_live)
+                Container(
+                  color: const Color(0xFF181818),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.remove, size: 14, color: Colors.amber),
+                      const SizedBox(width: 6),
+                      Text('_videoFps fps, $_bitrateKbps kbps',
+                          style: const TextStyle(fontSize: 11, color: Colors.amber)),
+                    ],
                   ),
-                _previewCard(context),
+                ),
+              _previewCard(context),
+              const SizedBox(height: 12),
+              _statusBar(context),
+              const SizedBox(height: 12),
+              _actionBar(),
+              const SizedBox(height: 10),
+              _quickRow(),
+              const SizedBox(height: 10),
+              _scenesRow(context),
+              const SizedBox(height: 10),
+              _quickFilters(context),
+              const SizedBox(height: 10),
+              _vuMeter(context),
+              if (_live) ...[
                 const SizedBox(height: 12),
-                _statusBar(context),
-                const SizedBox(height: 8),
-                _vuMeter(context),
-                const SizedBox(height: 12),
-                _actionBar(),
-                const SizedBox(height: 10),
-                _quickRow(),
-                const SizedBox(height: 10),
-                _quickFilters(context),
-                const SizedBox(height: 10),
-                _scenesRow(context),
-                if (_live) ...[
-                  const SizedBox(height: 12),
-                  _statsCard(context),
-                ],
-              ];
-              if (!wide) {
-                return ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    ...mainCol,
-                    const SizedBox(height: 8),
-                    _advancedSettings(context),
-                  ],
-                );
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: ListView(
-                      padding: const EdgeInsets.all(16),
-                      children: mainCol,
-                    ),
-                  ),
-                  Expanded(
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(0, 16, 16, 16),
-                      children: _settingsCards(context),
-                    ),
-                  ),
-                ],
-              );
-            },
+                _statsCard(context),
+              ],
+              const SizedBox(height: 10),
+              _settingsEntry(context),
+            ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -2486,27 +2479,27 @@ class _StudioScreenState extends State<StudioScreen> {
     );
   }
 
-  Widget _advancedSettings(BuildContext context) {
-    return Theme(
-      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-      child: ExpansionTile(
-        // Stable key: going live inserts the stats card before this tile and
-        // would otherwise recreate it collapsed, hiding the settings below.
-        // ValueKey (not PageStorageKey): PageStorage shares one bucket with the
-        // TextField scrollables below and crashes on a bool/double cast.
-        key: const ValueKey<String>('advancedSettings'),
-        tilePadding: EdgeInsets.zero,
-        childrenPadding: EdgeInsets.zero,
-        maintainState: false,
-        shape: const Border(),
-        collapsedShape: const Border(),
-        leading: Icon(Icons.tune_rounded, size: 20, color: _effectiveAccent),
+  Widget _settingsEntry(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: _cardBg(context),
+        borderRadius: BorderRadius.circular(_rCard),
+        border: Border.all(color: _cardBorder(context)),
+      ),
+      child: ListTile(
+        key: const ValueKey('openSettings'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCard)),
+        leading: Icon(Icons.tune_rounded, color: _effectiveAccent),
         title: const Text('Pengaturan', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
         subtitle: Text(
-          'Destinasi, video, audio, overlay, tampilan',
+          'Video, output, audio, overlay, lainnya',
           style: TextStyle(fontSize: 11, color: _hint(context)),
         ),
-        children: _settingsCards(context),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: () => setState(() {
+          _settingsView = 1;
+          _settingsTab = 0;
+        }),
       ),
     );
   }
@@ -2519,7 +2512,51 @@ class _StudioScreenState extends State<StudioScreen> {
     ('Lainnya', Icons.tune_rounded),
   ];
 
-  List<Widget> _settingsCards(BuildContext context) {
+  static const _settingsSubtitles = [
+    'Kamera, layar, resolusi, FPS, orientasi',
+    'Destinasi RTMP, format rekaman, bitrate, encoder',
+    'Mikrofon, bitrate audio, noise suppressor, VU meter',
+    'Teks overlay, filter video, watermark',
+    'Hotkey, tema, aksesibilitas, update, tentang',
+  ];
+
+  Widget _settingsBody(BuildContext context) {
+    if (_settingsView == 1) {
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          for (var i = 0; i < _settingsTabs.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: _cardBg(context),
+                  borderRadius: BorderRadius.circular(_rCard),
+                  border: Border.all(color: _cardBorder(context)),
+                ),
+                child: ListTile(
+                  key: ValueKey('settingsCategory-${_settingsTabs[i].$1}'),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCard)),
+                  leading: Icon(_settingsTabs[i].$2, color: _effectiveAccent),
+                  title: Text(
+                    _settingsTabs[i].$1,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    _settingsSubtitles[i],
+                    style: TextStyle(fontSize: 11, color: _hint(context)),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => setState(() {
+                    _settingsTab = i;
+                    _settingsView = 2;
+                  }),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
     final section = switch (_settingsTab.clamp(0, _settingsTabs.length - 1)) {
       1 => _outputSettings(context),
       2 => _audioSettings(context),
@@ -2527,25 +2564,10 @@ class _StudioScreenState extends State<StudioScreen> {
       4 => _moreSettings(context),
       _ => _videoSettings(context),
     };
-    return [
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (var i = 0; i < _settingsTabs.length; i++)
-            ChoiceChip(
-              key: ValueKey('settingsTab-${_settingsTabs[i].$1}'),
-              label: Text(_settingsTabs[i].$1, style: const TextStyle(fontSize: 12)),
-              avatar: Icon(_settingsTabs[i].$2, size: 14),
-              selected: _settingsTab == i,
-              visualDensity: VisualDensity.compact,
-              onSelected: (_) => setState(() => _settingsTab = i),
-            ),
-        ],
-      ),
-      const SizedBox(height: 12),
-      ...section,
-    ];
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: section,
+    );
   }
 
   List<Widget> _videoSettings(BuildContext context) {
