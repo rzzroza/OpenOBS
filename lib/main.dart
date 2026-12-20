@@ -299,6 +299,9 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _muted = false;
   Duration _liveFor = Duration.zero;
   Timer? _ticker;
+  /// Detik sesi: badge LIVE dan kartu statistik mendengarkan ini, jadi ticker
+  /// tidak perlu membangun ulang seluruh layar tiap detik.
+  final ValueNotifier<int> _tick = ValueNotifier<int>(0);
   int _fps = 0;
   int _dropped = 0;
   String _corner = 'topRight';
@@ -633,20 +636,20 @@ class _StudioScreenState extends State<StudioScreen> {
     _liveFor = Duration.zero;
     _recordFor = Duration.zero;
     _recordingBytes = 0;
+    _tick.value++;
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      setState(() {
-        _liveFor += const Duration(seconds: 1);
-        if (_record && !_paused) _recordFor += const Duration(seconds: 1);
-        if (_record && _recordPath.isNotEmpty) {
-          try {
-            final file = File(_recordPath);
-            if (file.existsSync()) _recordingBytes = file.lengthSync();
-          } catch (_) {
-            // File can rotate or vanish mid-session; keep the last known size.
-          }
+      _liveFor += const Duration(seconds: 1);
+      if (_record && !_paused) _recordFor += const Duration(seconds: 1);
+      if (_record && _recordPath.isNotEmpty) {
+        try {
+          final file = File(_recordPath);
+          if (file.existsSync()) _recordingBytes = file.lengthSync();
+        } catch (_) {
+          // File can rotate or vanish mid-session; keep the last known size.
         }
-      });
+      }
+      _tick.value++;
     });
   }
 
@@ -666,6 +669,7 @@ class _StudioScreenState extends State<StudioScreen> {
   @override
   void dispose() {
     _ticker?.cancel();
+    _tick.dispose();
     _url.dispose();
     _textOverlay.dispose();
     _filenamePattern.dispose();
@@ -923,6 +927,7 @@ class _StudioScreenState extends State<StudioScreen> {
           _actualBitrateKbps = 0;
           _recordFor = Duration.zero;
           _recordingBytes = 0;
+          _tick.value++;
           _videoFilters.clear();
         });
       }
@@ -1764,10 +1769,13 @@ class _StudioScreenState extends State<StudioScreen> {
                   Positioned(
                     top: 12,
                     left: 12,
-                    child: _LiveBadge(
-                      text: _fmt(_liveFor),
-                      label: _streamingSession ? 'LIVE' : 'REC',
-                      color: _effectiveLiveRed,
+                    child: ValueListenableBuilder<int>(
+                      valueListenable: _tick,
+                      builder: (context, _, __) => _LiveBadge(
+                        text: _fmt(_liveFor),
+                        label: _streamingSession ? 'LIVE' : 'REC',
+                        color: _effectiveLiveRed,
+                      ),
                     ),
                   ),
                 if (_showGuides)
@@ -1884,32 +1892,35 @@ class _StudioScreenState extends State<StudioScreen> {
 
   Widget _statsCard(BuildContext context) {
     final recording = _record;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const _SectionHeader(title: 'Statistik', icon: Icons.monitor_heart_rounded),
-        const SizedBox(height: 8),
-        _SettingsCard(
-          children: [
-            _statRow(context, 'Durasi Sesi', _fmt(_liveFor)),
-            const Divider(),
-            _statRow(context, 'Bitrate', '${_actualBitrateKbps > 0 ? _actualBitrateKbps : _bitrateKbps} kbps'),
-            const Divider(),
-            _statRow(context, 'FPS', '$_fps'),
-            const Divider(),
-            _statRow(context, 'Dropped Frames', '$_dropped'),
-            const Divider(),
-            ValueListenableBuilder<int>(
-              valueListenable: _level,
-              builder: (context, level, _) => _statRow(context, 'Level dB', '${_levelToDb(level).toStringAsFixed(1)} dB'),
-            ),
-            const Divider(),
-            _statRow(context, 'Durasi Rekaman', recording ? _fmt(_recordFor) : '-'),
-            const Divider(),
-            _statRow(context, 'Ukuran Rekaman', recording ? _fmtBytes(_recordingBytes) : '-'),
-          ],
-        ),
-      ],
+    return ValueListenableBuilder<int>(
+      valueListenable: _tick,
+      builder: (context, _, __) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _SectionHeader(title: 'Statistik', icon: Icons.monitor_heart_rounded),
+          const SizedBox(height: 8),
+          _SettingsCard(
+            children: [
+              _statRow(context, 'Durasi Sesi', _fmt(_liveFor)),
+              const Divider(),
+              _statRow(context, 'Bitrate', '${_actualBitrateKbps > 0 ? _actualBitrateKbps : _bitrateKbps} kbps'),
+              const Divider(),
+              _statRow(context, 'FPS', '$_fps'),
+              const Divider(),
+              _statRow(context, 'Dropped Frames', '$_dropped'),
+              const Divider(),
+              ValueListenableBuilder<int>(
+                valueListenable: _level,
+                builder: (context, level, _) => _statRow(context, 'Level dB', '${_levelToDb(level).toStringAsFixed(1)} dB'),
+              ),
+              const Divider(),
+              _statRow(context, 'Durasi Rekaman', recording ? _fmt(_recordFor) : '-'),
+              const Divider(),
+              _statRow(context, 'Ukuran Rekaman', recording ? _fmtBytes(_recordingBytes) : '-'),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
