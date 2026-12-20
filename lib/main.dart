@@ -302,6 +302,9 @@ class _StudioScreenState extends State<StudioScreen> {
   /// Detik sesi: badge LIVE dan kartu statistik mendengarkan ini, jadi ticker
   /// tidak perlu membangun ulang seluruh layar tiap detik.
   final ValueNotifier<int> _tick = ValueNotifier<int>(0);
+  /// Update statistik/bitrate dari native: hanya subtree statistik yang
+  /// dibangun ulang, bukan seluruh layar.
+  final ValueNotifier<int> _statsTick = ValueNotifier<int>(0);
   int _fps = 0;
   int _dropped = 0;
   String _corner = 'topRight';
@@ -387,13 +390,23 @@ class _StudioScreenState extends State<StudioScreen> {
         _level.value = int.tryParse(status.substring(6).trim()) ?? 0;
         return;
       }
+      if (status.startsWith('stats:')) {
+        final fps = RegExp(r'fps=(\d+)').firstMatch(status);
+        final dropped = RegExp(r'dropped=(\d+)').firstMatch(status);
+        _fps = int.tryParse(fps?.group(1) ?? '') ?? 0;
+        _dropped = int.tryParse(dropped?.group(1) ?? '') ?? 0;
+        _statsTick.value++;
+        return;
+      }
+      if (status.startsWith('bitrate:')) {
+        final kbps = RegExp(r'bitrate:\s*(\d+)').firstMatch(status);
+        _actualBitrateKbps = int.tryParse(kbps?.group(1) ?? '') ?? _actualBitrateKbps;
+        _stats = status;
+        _statsTick.value++;
+        return;
+      }
       setState(() {
-        if (status.startsWith('stats:')) {
-          final fps = RegExp(r'fps=(\d+)').firstMatch(status);
-          final dropped = RegExp(r'dropped=(\d+)').firstMatch(status);
-          _fps = int.tryParse(fps?.group(1) ?? '') ?? 0;
-          _dropped = int.tryParse(dropped?.group(1) ?? '') ?? 0;
-        } else if (status.startsWith('record:')) {
+        if (status.startsWith('record:')) {
           final msg = status.substring(7).trim();
           if (_recordingExts.any(msg.toLowerCase().endsWith)) {
             _recordPath = msg;
@@ -401,10 +414,6 @@ class _StudioScreenState extends State<StudioScreen> {
           } else {
             _stats = status;
           }
-        } else if (status.startsWith('bitrate:')) {
-          final kbps = RegExp(r'bitrate:\s*(\d+)').firstMatch(status);
-          _actualBitrateKbps = int.tryParse(kbps?.group(1) ?? '') ?? _actualBitrateKbps;
-          _stats = status;
         } else {
           _status = status;
           if (status == 'connected') _live = true;
@@ -670,6 +679,7 @@ class _StudioScreenState extends State<StudioScreen> {
   void dispose() {
     _ticker?.cancel();
     _tick.dispose();
+    _statsTick.dispose();
     _url.dispose();
     _textOverlay.dispose();
     _filenamePattern.dispose();
@@ -1874,17 +1884,21 @@ class _StudioScreenState extends State<StudioScreen> {
               style: TextStyle(fontSize: 13, color: _statusColor(context), fontWeight: FontWeight.w500),
             ),
           ),
-          if (_stats.isNotEmpty)
-            Text(
-              _stats,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                color: _effectiveAccent,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
+          ValueListenableBuilder<int>(
+            valueListenable: _statsTick,
+            builder: (context, _, __) => _stats.isEmpty
+                ? const SizedBox.shrink()
+                : Text(
+                    _stats,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: _effectiveAccent,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+          ),
         ],
       ),
     );
@@ -1892,9 +1906,9 @@ class _StudioScreenState extends State<StudioScreen> {
 
   Widget _statsCard(BuildContext context) {
     final recording = _record;
-    return ValueListenableBuilder<int>(
-      valueListenable: _tick,
-      builder: (context, _, __) => Column(
+    return AnimatedBuilder(
+      animation: Listenable.merge([_tick, _statsTick]),
+      builder: (context, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const _SectionHeader(title: 'Statistik', icon: Icons.monitor_heart_rounded),
