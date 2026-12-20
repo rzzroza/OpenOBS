@@ -1072,8 +1072,8 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             val send = Intent(Intent.ACTION_SEND)
                 .setType(mimeFor(path))
                 .putExtra(Intent.EXTRA_STREAM, uri)
-                .setClipData(ClipData.newRawUri("recording", uri))
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            send.clipData = ClipData.newRawUri("recording", uri)
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             app.startActivity(
                 Intent.createChooser(send, "Bagikan rekaman")
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -1326,8 +1326,8 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 filter.setImage(bmp)
                 filter.setScale(overlayScale.toFloat(), overlayScale.toFloat())
                 filter.setPosition(overlayCorner())
-                filter.setRotation(overlayRotation)
-                filter.setAlpha(overlayOpacity)
+                filter.rotation = overlayRotation
+                filter.alpha = overlayOpacity
                 gl.addFilter(filter)
                 overlayFilter = filter
             }
@@ -1336,8 +1336,8 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 filter.setText(overlayText, textSize.toFloat(), textColor, textBgColor, null)
                 filter.setScale(overlayScale.toFloat(), overlayScale.toFloat())
                 filter.setPosition(overlayCorner())
-                filter.setRotation(overlayRotation)
-                filter.setAlpha(overlayOpacity)
+                filter.rotation = overlayRotation
+                filter.alpha = overlayOpacity
                 gl.addFilter(filter)
                 textFilter = filter
             }
