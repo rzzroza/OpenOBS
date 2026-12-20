@@ -281,6 +281,7 @@ class StudioScreen extends StatefulWidget {
 class _StudioScreenState extends State<StudioScreen> {
   final _url = TextEditingController(text: 'rtmp://');
   final _textOverlay = TextEditingController();
+  final _filenamePattern = TextEditingController(text: _defaultFilenamePattern);
   String _status = 'idle';
   bool _screen = false;
   bool _record = true;
@@ -311,7 +312,7 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _mirror = false;
   bool _adaptiveBitrate = false;
   bool _reconnect = true;
-  bool _countdown = false;
+  int _countdownSeconds = 3;
   bool _lockLandscape = false;
   bool _hotkeys = true;
   bool _starting = false;
@@ -427,7 +428,8 @@ class _StudioScreenState extends State<StudioScreen> {
       _mirror = prefs.getBool('mirror') ?? _mirror;
       _adaptiveBitrate = prefs.getBool('adaptiveBitrate') ?? _adaptiveBitrate;
       _reconnect = prefs.getBool('reconnect') ?? _reconnect;
-      _countdown = prefs.getBool('countdown') ?? _countdown;
+      _countdownSeconds = (prefs.getInt('countdownSeconds') ?? _countdownSeconds).clamp(0, 10);
+      _filenamePattern.text = prefs.getString('filenamePattern') ?? _defaultFilenamePattern;
       _lockLandscape = prefs.getBool('lockLandscape') ?? _lockLandscape;
       _hotkeys = prefs.getBool('hotkeys') ?? _hotkeys;
       _chromaSensitivity = prefs.getDouble('chroma') ?? _chromaSensitivity;
@@ -460,7 +462,8 @@ class _StudioScreenState extends State<StudioScreen> {
     prefs.setBool('mirror', _mirror);
     prefs.setBool('adaptiveBitrate', _adaptiveBitrate);
     prefs.setBool('reconnect', _reconnect);
-    prefs.setBool('countdown', _countdown);
+    prefs.setInt('countdownSeconds', _countdownSeconds);
+    prefs.setString('filenamePattern', _filenamePattern.text);
     prefs.setBool('lockLandscape', _lockLandscape);
     prefs.setBool('hotkeys', _hotkeys);
     prefs.setDouble('chroma', _chromaSensitivity);
@@ -669,6 +672,36 @@ class _StudioScreenState extends State<StudioScreen> {
     'flv': 'FLV',
     'ts': 'TS',
   };
+  static const _defaultFilenamePattern = 'openobs_%CCYY-%MM-%DD_%HH-%mm-%ss';
+
+  /// Expands the OBS filename tokens and removes forbidden path characters.
+  /// A typed recording extension is dropped: the format selector owns it.
+  String _recordingBaseName(String pattern, DateTime time) {
+    var name = pattern
+        .replaceAll('%CCYY', time.year.toString().padLeft(4, '0'))
+        .replaceAll('%MM', time.month.toString().padLeft(2, '0'))
+        .replaceAll('%DD', time.day.toString().padLeft(2, '0'))
+        .replaceAll('%HH', time.hour.toString().padLeft(2, '0'))
+        .replaceAll('%mm', time.minute.toString().padLeft(2, '0'))
+        .replaceAll('%ss', time.second.toString().padLeft(2, '0'));
+    final lower = name.toLowerCase();
+    for (final ext in _recordingExts) {
+      if (lower.endsWith(ext)) {
+        name = name.substring(0, name.length - ext.length);
+        break;
+      }
+    }
+    name = name
+        .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F]'), '_')
+        .trim()
+        .replaceAll(RegExp(r'^\.+|\.+$'), '')
+        .trim();
+    return name.isEmpty ? 'openobs' : name;
+  }
+
+  /// File name shown in the preview; the format selector supplies the extension.
+  String _recordingFileName(String pattern, DateTime time) =>
+      '${_recordingBaseName(pattern, time)}.$_recordingFormat';
 
   /// Video effect filters offered by the native plugin, with Indonesian labels.
   static const _filterLabels = <String, String>{
@@ -717,8 +750,8 @@ class _StudioScreenState extends State<StudioScreen> {
     });
     try {
       await OpenObsStream.setRecordingFormat(_recordingFormat);
-      if (_countdown) {
-        for (var i = 3; i > 0; i--) {
+      if (_countdownSeconds > 0) {
+        for (var i = _countdownSeconds; i > 0; i--) {
           if (!mounted || token != _startToken) return;
           setState(() => _countdownLeft = i);
           await Future<void>.delayed(const Duration(seconds: 1));
@@ -794,8 +827,21 @@ class _StudioScreenState extends State<StudioScreen> {
   Future<void> _stop() async {
     HapticFeedback.heavyImpact();
     _startToken++;
+    final recordPath = _recordPath;
     try {
       await OpenObsStream.stop();
+      if (recordPath.isNotEmpty) {
+        // Native names the file; rename it to the configured pattern once the
+        // muxer is closed (the native side rejects renames while recording).
+        try {
+          await OpenObsStream.renameRecording(
+            recordPath,
+            _recordingBaseName(_filenamePattern.text, DateTime.now()),
+          );
+        } catch (_) {
+          // Keep the native name when the rename is rejected.
+        }
+      }
     } on PlatformException catch (e) {
       if (mounted) setState(() => _status = 'error: ${e.message}');
     } finally {
@@ -2058,6 +2104,27 @@ class _StudioScreenState extends State<StudioScreen> {
               ),
             ],
           ),
+          const SizedBox(height: 10),
+          TextField(
+            key: const Key('filenamePatternField'),
+            controller: _filenamePattern,
+            style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+            decoration: InputDecoration(
+              labelText: 'Pola Nama File',
+              hintText: _defaultFilenamePattern,
+              helperText: 'Token: %CCYY %MM %DD %HH %mm %ss',
+            ),
+            onChanged: (_) {
+              setState(() {});
+              _saveSettings();
+            },
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Preview: ${_recordingFileName(_filenamePattern.text, DateTime.now())}',
+            key: const Key('filenamePreview'),
+            style: TextStyle(fontSize: 11, fontFamily: 'monospace', color: _hint(context)),
+          ),
           if (_recordPath.isNotEmpty) ...[
             const SizedBox(height: 4),
             Container(
@@ -2573,15 +2640,30 @@ class _StudioScreenState extends State<StudioScreen> {
       const SizedBox(height: 8),
       _SettingsCard(
         children: [
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Countdown 3 Detik', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            subtitle: Text('Hitung mundur sebelum live/rekam dimulai', style: TextStyle(fontSize: 11, color: _hint(context))),
-            value: _countdown,
-            onChanged: (v) => setState(() {
-              _countdown = v;
-              _saveSettings();
-            }),
+          Row(
+            children: [
+              const Expanded(
+                child: Text('Countdown Mulai', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+              ),
+              Text(
+                _countdownSeconds == 0 ? 'Nonaktif' : '$_countdownSeconds detik',
+                style: TextStyle(fontSize: 12, fontFamily: 'monospace', color: _effectiveAccent),
+              ),
+            ],
+          ),
+          Slider(
+            key: const Key('countdownSlider'),
+            value: _countdownSeconds.toDouble(),
+            min: 0,
+            max: 10,
+            divisions: 10,
+            label: _countdownSeconds == 0 ? 'Nonaktif' : '$_countdownSeconds detik',
+            onChanged: (v) => setState(() => _countdownSeconds = v.round()),
+            onChangeEnd: (_) => _saveSettings(),
+          ),
+          Text(
+            'Hitung mundur sebelum live/rekam dimulai. 0 = langsung mulai.',
+            style: TextStyle(fontSize: 11, color: _hint(context)),
           ),
         ],
       ),

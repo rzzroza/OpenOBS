@@ -64,7 +64,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'countdownSeconds': 0});
     final calls = <MethodCall>[];
     const channel = MethodChannel('com.openobs.stream/control');
     final messenger = tester.binding.defaultBinaryMessenger;
@@ -101,7 +101,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'countdownSeconds': 0});
     final calls = <MethodCall>[];
     const channel = MethodChannel('com.openobs.stream/control');
     final messenger = tester.binding.defaultBinaryMessenger;
@@ -204,7 +204,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'countdownSeconds': 0});
     final calls = <MethodCall>[];
     const channel = MethodChannel('com.openobs.stream/control');
     final messenger = tester.binding.defaultBinaryMessenger;
@@ -494,6 +494,7 @@ void main() {
 
     SharedPreferences.setMockInitialValues({
       'hotkeys': true,
+      'countdownSeconds': 0,
       'scenes': Scene.encodeList([
         Scene(name: 'Scene Hotkey', url: 'rtmp://contoh/live', volume: 42),
       ]),
@@ -876,6 +877,87 @@ void main() {
 
     // Selesaikan snackbar agar tidak ada timer tertinggal.
     await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('pola nama file dirender di preview dan tersimpan', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({});
+    const channel = MethodChannel('com.openobs.stream/control');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'listVideoFilters') return <String>[];
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pengaturan'));
+    await tester.pumpAndSettle();
+
+    final field = find.byKey(const Key('filenamePatternField'));
+    expect(field, findsOneWidget);
+    String preview() => tester.widget<Text>(find.byKey(const Key('filenamePreview'))).data!;
+    String stamp(DateTime t) =>
+        '${t.year.toString().padLeft(4, '0')}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
+
+    // Default: token waktu dan ekstensi mp4.
+    expect(preview(), matches(RegExp(r'^Preview: openobs_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.mp4$')));
+
+    await tester.enterText(field, 'rapat_%CCYY-%MM-%DD');
+    await tester.pump();
+    expect(preview(), 'Preview: rapat_${stamp(DateTime.now())}.mp4');
+
+    // Karakter path terlarang dibersihkan.
+    await tester.enterText(field, 'klip/rapat:final*%CCYY');
+    await tester.pump();
+    expect(preview(), 'Preview: klip_rapat_final_${DateTime.now().year}.mp4');
+
+    // Ekstensi tidak digandakan, dan mengikuti format rekaman.
+    await tester.enterText(field, 'rapat.mp4');
+    await tester.pump();
+    expect(preview(), 'Preview: rapat.mp4');
+    await tester.tap(find.text('MP4'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('WebM').last);
+    await tester.pumpAndSettle();
+    expect(preview(), 'Preview: rapat.webm');
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('filenamePattern'), 'rapat.mp4');
+  });
+
+  testWidgets('countdown 0 detik melewati hitung mundur', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({'countdownSeconds': 0});
+    final calls = <MethodCall>[];
+    const channel = MethodChannel('com.openobs.stream/control');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'listVideoFilters') return <String>[];
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Mulai Rekam'));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // Tanpa jeda: start sudah dipanggil dan angka hitung mundur tidak tampil.
+    expect(calls.any((c) => c.method == 'start'), isTrue);
+    expect(find.text('3'), findsNothing);
+    expect(find.text('1'), findsNothing);
+
     await tester.pumpAndSettle();
   });
 }
