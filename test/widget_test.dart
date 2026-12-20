@@ -493,6 +493,8 @@ void main() {
     expect(find.text('Mute mikrofon'), findsOneWidget);
     expect(find.text('Terapkan scene N'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Aktifkan Hotkey'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Aktifkan Hotkey'));
     await tester.pumpAndSettle();
 
