@@ -381,13 +381,17 @@ class _StudioScreenState extends State<StudioScreen> {
         OpenObsStream.setChromaSensitivity(_chromaSensitivity);
         OpenObsStream.setAudioVolume(_volume);
         OpenObsStream.setAudioMute(_muted);
-        final activeFilters = await OpenObsStream.listVideoFilters();
-        if (mounted && token == _startToken) {
-          setState(() {
-            _videoFilters
-              ..clear()
-              ..addAll(activeFilters);
-          });
+        try {
+          final activeFilters = await OpenObsStream.listVideoFilters();
+          if (mounted && token == _startToken) {
+            setState(() {
+              _videoFilters
+                ..clear()
+                ..addAll(activeFilters);
+            });
+          }
+        } catch (_) {
+          // Non-fatal: filter list sync failure must not break live session.
         }
       }
     } on PlatformException catch (e) {
