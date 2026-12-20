@@ -2006,8 +2006,9 @@ class _StudioScreenState extends State<StudioScreen> {
                 Text('$_videoFps fps',
                     style: TextStyle(fontSize: _hudFontSize, color: healthColor)),
                 const SizedBox(width: 6),
+                // Use medium text color regardless for simplicity
                 Text('$_droppedFrames dropped',
-                    style: TextStyle(fontSize: _hudFontSize, color: _hudFontSize > 14 ? Colors.white70 : Colors.grey)),
+                    style: const TextStyle(fontSize: 12, color: Colors.white70)),
                 const SizedBox(width: 6),
                 Text('$_bitrateKbps kbps',
                     style: TextStyle(fontSize: _hudFontSize, color: Colors.amber)),
