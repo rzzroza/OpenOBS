@@ -101,6 +101,44 @@ void main() {
     expect(find.text('Mulai Rekam'), findsOneWidget);
   });
 
+  testWidgets('adaptive bitrate switch persists and calls the channel', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({});
+    final calls = <MethodCall>[];
+    const channel = MethodChannel('com.openobs.stream/control');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'listVideoFilters') return <String>[];
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pengaturan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bitrate Adaptif'), findsOneWidget);
+    await tester.tap(find.text('Bitrate Adaptif'));
+    await tester.pumpAndSettle();
+
+    final onCall = calls.firstWhere((c) => c.method == 'setAdaptiveBitrate');
+    expect((onCall.arguments as Map)['enabled'], isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('adaptiveBitrate'), isTrue);
+
+    // Toggle off: the value follows in prefs and on the channel.
+    await tester.tap(find.text('Bitrate Adaptif'));
+    await tester.pumpAndSettle();
+    final offCall = calls.lastWhere((c) => c.method == 'setAdaptiveBitrate');
+    expect((offCall.arguments as Map)['enabled'], isFalse);
+    expect(prefs.getBool('adaptiveBitrate'), isFalse);
+  });
+
   testWidgets('recording pause and resume buttons call the channel', (tester) async {
     tester.view.physicalSize = const Size(400, 4000);
     tester.view.devicePixelRatio = 1.0;

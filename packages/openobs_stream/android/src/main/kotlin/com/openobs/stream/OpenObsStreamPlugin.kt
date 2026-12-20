@@ -73,6 +73,10 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         const val CHROMA_REQUEST_CODE = 4104
         val RECORDING_FORMATS = listOf("mp4", "webm", "flv", "ts")
         val RECORDING_EXTS = listOf(".mp4", ".webm", ".flv", ".ts")
+        // Adaptive bitrate: 20% steps, 300 kbps floor, 30s stable before raising.
+        const val BITRATE_FLOOR = 300 * 1024
+        const val BITRATE_STEP_MS = 5000L
+        const val BITRATE_STABLE_MS = 30000L
     }
 
     private lateinit var channel: MethodChannel
@@ -90,6 +94,14 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private var resolutionPreset = 1 // 0: 480p, 1: 720p, 2: 1080p
     private var recordRequested = false
     private var videoBitrate = 2500 * 1024
+    // Adaptive bitrate (OBS-style dynamic bitrate) runtime state, guarded by adaptiveLock.
+    private val adaptiveLock = Any()
+    private var adaptiveBitrate = false
+    private var initialBitrate = 0
+    private var currentBitrate = 0
+    private var lastLowerAt = 0L
+    private var lastRaiseAt = 0L
+    private var lastDroppedFrames = 0L
     private var audioVolume = 100 // percent
     private var audioMuted = false
     private var micFilters = true
@@ -302,10 +314,12 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         }
         override fun onConnectionFailed(reason: String) {
             notify("failed: $reason")
+            lowerBitrate()
             maybeReconnect(reason)
         }
         override fun onDisconnect() {
             notify("disconnected")
+            lowerBitrate()
             maybeReconnect("disconnected")
         }
         override fun onAuthError() = notify("auth error")
@@ -364,6 +378,10 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                     stream?.getGlInterface()?.setIsPreviewHorizontalFlip(mirror)
                 } catch (_: Exception) {
                 }
+                result.success(true)
+            }
+            "setAdaptiveBitrate" -> {
+                setAdaptiveBitrate(call.argument<Boolean>("enabled") ?: false)
                 result.success(true)
             }
             "setTextOverlay" -> {
@@ -606,6 +624,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                     return
                 }
                 prepared = true
+                resetAdaptiveBitrate()
                 updateAudioVolume()
                 updateAudioMute()
                 preview?.let { view ->
@@ -742,6 +761,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             // MediaProjection only emits frames when the screen changes.
             s.getGlInterface().setForceRender(true, 15)
             prepared = true
+            resetAdaptiveBitrate()
             updateAudioVolume()
             updateAudioMute()
             isStreaming = true
@@ -763,6 +783,85 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         }
     }
 
+    /** New stream: adaptive bitrate starts again from the configured bitrate. */
+    private fun resetAdaptiveBitrate() {
+        synchronized(adaptiveLock) {
+            initialBitrate = videoBitrate
+            currentBitrate = videoBitrate
+            lastLowerAt = 0L
+            lastRaiseAt = android.os.SystemClock.elapsedRealtime()
+        }
+    }
+
+    private fun setAdaptiveBitrate(enabled: Boolean) {
+        synchronized(adaptiveLock) {
+            adaptiveBitrate = enabled
+            if (!enabled) {
+                // Restore initial bitrate if streaming
+                val s = stream
+                if (isStreaming && s != null && initialBitrate > 0) {
+                    try {
+                        s.setVideoBitrateOnFly(initialBitrate)
+                        currentBitrate = initialBitrate
+                    } catch (_: Exception) {}
+                }
+            } else {
+                initialBitrate = videoBitrate
+                currentBitrate = videoBitrate
+                lastRaiseAt = android.os.SystemClock.elapsedRealtime()
+            }
+        }
+    }
+
+    private fun lowerBitrate() {
+        synchronized(adaptiveLock) {
+            if (!adaptiveBitrate || !isStreaming) return
+            val s = stream ?: return
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastLowerAt < BITRATE_STEP_MS) return
+            lastLowerAt = now
+            val target = (currentBitrate * 0.8).toInt().coerceAtLeast(BITRATE_FLOOR)
+            if (target < currentBitrate) {
+                try {
+                    s.setVideoBitrateOnFly(target)
+                    currentBitrate = target
+                    notify("bitrate: ${target / 1024} kbps (adaptif)")
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
+    private fun checkAdaptiveBitrateStats(dropped: Long) {
+        var droppedDelta = 0L
+        synchronized(adaptiveLock) {
+            droppedDelta = dropped - lastDroppedFrames
+            lastDroppedFrames = dropped
+        }
+        if (droppedDelta > 5) {
+            // Banyak frame terbuang: turunkan bitrate.
+            lowerBitrate()
+            return
+        }
+        synchronized(adaptiveLock) {
+            if (!adaptiveBitrate || !isStreaming) return
+            val s = stream ?: return
+            if (currentBitrate >= initialBitrate) return
+            val now = android.os.SystemClock.elapsedRealtime()
+            // Naik bertahap: 30 detik stabil dulu, lalu satu langkah tiap 5 detik.
+            if (now - lastLowerAt < BITRATE_STABLE_MS) return
+            if (now - lastRaiseAt < BITRATE_STEP_MS) return
+            lastRaiseAt = now
+            val target = (currentBitrate * 1.2).toInt().coerceAtMost(initialBitrate)
+            try {
+                s.setVideoBitrateOnFly(target)
+                currentBitrate = target
+                notify("bitrate: ${target / 1024} kbps (adaptif naik)")
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     private fun keepScreenOn(on: Boolean) {
         activity?.runOnUiThread { activity?.window?.decorView?.keepScreenOn = on }
     }
@@ -770,6 +869,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private fun startStats() {
         stopStats()
         lastSentFrames = 0
+        lastDroppedFrames = 0
         lastStatsAt = System.currentTimeMillis()
         val run = object : Runnable {
             override fun run() {
@@ -784,6 +884,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                     lastFps = (((sent - lastSentFrames) * 1000) / dt).toInt().coerceAtLeast(0)
                     lastSentFrames = sent
                     lastStatsAt = now
+                    checkAdaptiveBitrateStats(dropped)
                     val level = if (audioMuted) 0 else (rmsLevel * 100).toInt().coerceIn(0, 100)
                     notify("stats: fps=$lastFps dropped=$dropped level=$level")
                 } catch (_: Exception) {

@@ -118,6 +118,15 @@ class OpenObsStream {
     return ok ?? false;
   }
 
+  /// OBS-style adaptive bitrate. When enabled the native side lowers the
+  /// video bitrate (20% steps, 300 kbps floor) on connection failures,
+  /// disconnects or high dropped frames, and steps back up toward the
+  /// initial bitrate after 30 seconds stable. Applies live.
+  static Future<bool> setAdaptiveBitrate(bool enabled) async {
+    final ok = await _channel.invokeMethod<bool>('setAdaptiveBitrate', {'enabled': enabled});
+    return ok ?? false;
+  }
+
   /// Opens the image picker and uses the chosen image as the chroma-key background.
   static Future<bool> pickChroma() async {
     final ok = await _channel.invokeMethod<bool>('pickChroma');

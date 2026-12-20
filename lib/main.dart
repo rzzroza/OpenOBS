@@ -129,6 +129,7 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _hevc = false;
   bool _internalAudio = false;
   bool _mirror = false;
+  bool _adaptiveBitrate = false;
   bool _reconnect = true;
   bool _countdown = false;
   bool _lockLandscape = false;
@@ -200,6 +201,7 @@ class _StudioScreenState extends State<StudioScreen> {
       _hevc = prefs.getBool('hevc') ?? _hevc;
       _internalAudio = prefs.getBool('internalAudio') ?? _internalAudio;
       _mirror = prefs.getBool('mirror') ?? _mirror;
+      _adaptiveBitrate = prefs.getBool('adaptiveBitrate') ?? _adaptiveBitrate;
       _reconnect = prefs.getBool('reconnect') ?? _reconnect;
       _countdown = prefs.getBool('countdown') ?? _countdown;
       _lockLandscape = prefs.getBool('lockLandscape') ?? _lockLandscape;
@@ -225,6 +227,7 @@ class _StudioScreenState extends State<StudioScreen> {
     prefs.setBool('hevc', _hevc);
     prefs.setBool('internalAudio', _internalAudio);
     prefs.setBool('mirror', _mirror);
+    prefs.setBool('adaptiveBitrate', _adaptiveBitrate);
     prefs.setBool('reconnect', _reconnect);
     prefs.setBool('countdown', _countdown);
     prefs.setBool('lockLandscape', _lockLandscape);
@@ -392,6 +395,7 @@ class _StudioScreenState extends State<StudioScreen> {
           ]);
         }
         OpenObsStream.setMirror(_mirror);
+        OpenObsStream.setAdaptiveBitrate(_adaptiveBitrate);
         OpenObsStream.setTextOverlay(_overlayText);
         OpenObsStream.setChromaSensitivity(_chromaSensitivity);
         OpenObsStream.setAudioVolume(_volume);
@@ -1283,6 +1287,21 @@ class _StudioScreenState extends State<StudioScreen> {
                 child: Text('$_bitrateKbps k', style: const TextStyle(fontSize: 12, fontFamily: 'monospace', color: _accent)),
               ),
             ],
+          ),
+          const Divider(),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Bitrate Adaptif', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            subtitle: const Text(
+              'Turunkan bitrate otomatis saat koneksi tidak stabil, naik lagi setelah 30 detik stabil',
+              style: TextStyle(fontSize: 11, color: _hint),
+            ),
+            value: _adaptiveBitrate,
+            onChanged: (v) {
+              setState(() => _adaptiveBitrate = v);
+              OpenObsStream.setAdaptiveBitrate(v);
+              _saveSettings();
+            },
           ),
         ],
       ),
