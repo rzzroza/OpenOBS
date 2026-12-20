@@ -9,6 +9,7 @@ import 'package:openobs_stream/openobs_stream.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'guide_screen.dart';
+import 'scene_store.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -141,6 +142,8 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _paused = false;
   double _chromaSensitivity = 0.8;
   final Set<String> _videoFilters = <String>{};
+  List<Scene> _scenes = [];
+  String? _activeScene;
   int _startToken = 0;
   double _previewAspect = 16 / 9;
   bool _showGuides = false;
@@ -207,6 +210,7 @@ class _StudioScreenState extends State<StudioScreen> {
       _lockLandscape = prefs.getBool('lockLandscape') ?? _lockLandscape;
       _chromaSensitivity = prefs.getDouble('chroma') ?? _chromaSensitivity;
       _recordingFormat = prefs.getString('recordFormat') ?? _recordingFormat;
+      _scenes = Scene.decodeList(prefs.getString('scenes'));
     });
   }
 
@@ -233,6 +237,7 @@ class _StudioScreenState extends State<StudioScreen> {
     prefs.setBool('lockLandscape', _lockLandscape);
     prefs.setDouble('chroma', _chromaSensitivity);
     prefs.setString('recordFormat', _recordingFormat);
+    prefs.setString('scenes', Scene.encodeList(_scenes));
   }
 
   void _startTicker() {
@@ -519,6 +524,220 @@ class _StudioScreenState extends State<StudioScreen> {
     }
   }
 
+  /// Snapshot of the current studio configuration under [name].
+  Scene _currentScene(String name) => Scene(
+        name: name,
+        url: _url.text.trim(),
+        overlayText: _textOverlay.text.trim(),
+        overlayScale: _overlayScale,
+        overlayPosition: _corner,
+        mirror: _mirror,
+        chromaSensitivity: _chromaSensitivity,
+        volume: _volume,
+        mute: _muted,
+        bitrateKbps: _bitrateKbps,
+        record: _record,
+        landscape: _lockLandscape,
+        filters: _videoFilters.toList(),
+      );
+
+  Future<void> _saveScene() async {
+    var typed = 'Scene ${_scenes.length + 1}';
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Simpan scene'),
+        content: TextFormField(
+          initialValue: typed,
+          autofocus: true,
+          onChanged: (v) => typed = v,
+          decoration: const InputDecoration(labelText: 'Nama scene'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, typed.trim()),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    if (name == null || name.isEmpty || !mounted) return;
+    final scene = _currentScene(name);
+    setState(() {
+      final i = _scenes.indexWhere((s) => s.name == name);
+      if (i >= 0) {
+        _scenes[i] = scene;
+      } else {
+        _scenes.add(scene);
+      }
+      _activeScene = name;
+    });
+    _saveSettings();
+  }
+
+  /// Restores a scene. Live setters apply immediately; when idle only the UI
+  /// state changes and the values take effect at the next start.
+  Future<void> _applyScene(Scene scene) async {
+    HapticFeedback.selectionClick();
+    final previousFilters = _videoFilters.toList();
+    setState(() {
+      _url.text = scene.url;
+      _textOverlay.text = scene.overlayText;
+      _overlayText = scene.overlayText;
+      _overlayScale = scene.overlayScale;
+      _corner = scene.overlayPosition;
+      _mirror = scene.mirror;
+      _chromaSensitivity = scene.chromaSensitivity;
+      _volume = scene.volume;
+      _muted = scene.mute;
+      _bitrateKbps = scene.bitrateKbps;
+      _record = scene.record;
+      _lockLandscape = scene.landscape;
+      _activeScene = scene.name;
+    });
+    if (!_live) {
+      setState(() {
+        _videoFilters
+          ..clear()
+          ..addAll(scene.filters);
+      });
+      _saveSettings();
+      return;
+    }
+    await OpenObsStream.setTextOverlay(scene.overlayText);
+    await OpenObsStream.setOverlayScale(scene.overlayScale);
+    await OpenObsStream.setOverlayPosition(scene.overlayPosition);
+    await OpenObsStream.setMirror(scene.mirror);
+    await OpenObsStream.setChromaSensitivity(scene.chromaSensitivity);
+    await OpenObsStream.setAudioVolume(scene.volume);
+    await OpenObsStream.setAudioMute(scene.mute);
+    // ponytail: no native setVideoBitrate method exists, so bitrate applies at
+    // the next start (add a channel method when live bitrate changes matter).
+    for (final name in previousFilters) {
+      if (!scene.filters.contains(name)) await _removeVideoFilter(name);
+    }
+    for (final name in scene.filters) {
+      if (!_videoFilters.contains(name)) await _addVideoFilter(name);
+    }
+    if (_lockLandscape) {
+      SystemChrome.setPreferredOrientations(const [
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]);
+    } else {
+      SystemChrome.setPreferredOrientations(const []);
+    }
+    _saveSettings();
+  }
+
+  Future<void> _renameScene(Scene scene) async {
+    final oldName = scene.name;
+    var typed = oldName;
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Ganti nama scene'),
+        content: TextFormField(
+          initialValue: oldName,
+          autofocus: true,
+          onChanged: (v) => typed = v,
+          decoration: const InputDecoration(labelText: 'Nama scene'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, typed.trim()),
+            child: const Text('Ubah'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || name == null || name.isEmpty || name == oldName) return;
+    if (_scenes.any((s) => s.name == name)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Nama scene sudah dipakai')),
+      );
+      return;
+    }
+    setState(() {
+      scene.name = name;
+      if (_activeScene == oldName) _activeScene = name;
+    });
+    _saveSettings();
+  }
+
+  Future<void> _deleteScene(Scene scene) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus scene?'),
+        content: Text(scene.name),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || yes != true) return;
+    setState(() {
+      _scenes.remove(scene);
+      if (_activeScene == scene.name) _activeScene = null;
+    });
+    _saveSettings();
+  }
+
+  void _sceneMenu(Scene scene) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: _cardBg,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.play_arrow_rounded),
+              title: const Text('Terapkan Scene'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _applyScene(scene);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.drive_file_rename_outline_rounded),
+              title: const Text('Ganti Nama'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _renameScene(scene);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline_rounded, color: _liveRed),
+              title: const Text('Hapus Scene'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _deleteScene(scene);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _showRecordings() async {
     final list = await OpenObsStream.listRecordings();
     if (!mounted) return;
@@ -766,6 +985,8 @@ class _StudioScreenState extends State<StudioScreen> {
               _actionBar(),
               const SizedBox(height: 10),
               _quickRow(),
+              const SizedBox(height: 10),
+              _scenesRow(),
             ];
             if (!wide) {
               return ListView(
@@ -1049,6 +1270,63 @@ class _StudioScreenState extends State<StudioScreen> {
           padding: const EdgeInsets.symmetric(vertical: 12),
           side: const BorderSide(color: _cardBorder),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCtl)),
+        ),
+      ),
+    );
+  }
+
+  /// OBS-style scene chips: tap to apply, long-press to rename or delete.
+  Widget _scenesRow() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: _cardBg,
+        borderRadius: BorderRadius.circular(_rCtl),
+        border: Border.all(color: _cardBorder),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _scenes.isEmpty
+                ? const Text(
+                    'Belum ada scene. Atur studio lalu simpan.',
+                    style: TextStyle(fontSize: 11, color: _hint),
+                  )
+                : SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [for (final scene in _scenes) _sceneChip(scene)],
+                    ),
+                  ),
+          ),
+          const SizedBox(width: 8),
+          TextButton.icon(
+            onPressed: _saveScene,
+            icon: const Icon(Icons.add_rounded, size: 16),
+            label: const Text('Simpan Scene', style: TextStyle(fontSize: 12)),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCtl)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sceneChip(Scene scene) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: GestureDetector(
+        onLongPress: () {
+          HapticFeedback.mediumImpact();
+          _sceneMenu(scene);
+        },
+        child: ChoiceChip(
+          label: Text(scene.name, style: const TextStyle(fontSize: 11)),
+          selected: scene.name == _activeScene,
+          visualDensity: VisualDensity.compact,
+          onSelected: (_) => _applyScene(scene),
         ),
       ),
     );

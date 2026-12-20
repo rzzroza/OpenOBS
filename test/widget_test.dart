@@ -331,4 +331,70 @@ void main() {
     // renameRecording returned null, no rename occurred
     expect(find.text('OpenOBS_2.mp4'), findsNothing);
   });
+
+  testWidgets('scene menyimpan, mengubah dan menerapkan kembali konfigurasi', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({});
+    final calls = <MethodCall>[];
+    const channel = MethodChannel('com.openobs.stream/control');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'listVideoFilters') return <String>[];
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pengaturan'));
+    await tester.pumpAndSettle();
+
+    // Atur nilai khas: teks overlay + mirror.
+    final overlayField = find.byType(TextField).last;
+    await tester.enterText(overlayField, 'Halo scene');
+    await tester.tap(find.text('Pasang'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mirror Preview Kamera'));
+    await tester.pumpAndSettle();
+    SwitchListTile mirrorTile() => tester.widget<SwitchListTile>(
+          find.widgetWithText(SwitchListTile, 'Mirror Preview Kamera'),
+        );
+    expect(mirrorTile().value, isTrue);
+
+    // Simpan sebagai scene.
+    await tester.tap(find.text('Simpan Scene'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Scene Tes');
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Scene Tes'), findsOneWidget);
+
+    // Ubah nilai.
+    await tester.enterText(overlayField, 'Teks lain');
+    await tester.tap(find.text('Pasang'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mirror Preview Kamera'));
+    await tester.pumpAndSettle();
+    expect(mirrorTile().value, isFalse);
+
+    // Terapkan scene: nilai lama kembali.
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Scene Tes'));
+    await tester.pumpAndSettle();
+    expect(mirrorTile().value, isTrue);
+    expect(tester.widget<TextField>(overlayField).controller!.text, 'Halo scene');
+    expect(
+      tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Scene Tes')).selected,
+      isTrue,
+    );
+
+    // Persistensi JSON di SharedPreferences.
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('scenes'), contains('Scene Tes'));
+  });
 }
