@@ -320,6 +320,7 @@ class _StudioScreenState extends State<StudioScreen> {
   Duration _recordFor = Duration.zero;
   int _recordingBytes = 0;
   bool _hevc = false;
+  String _smartMode = 'balanced'; // balanced, performance, saver
   int _videoFps = 30;
   bool _internalAudio = false;
   bool _mirror = false;
@@ -448,6 +449,7 @@ class _StudioScreenState extends State<StudioScreen> {
       _audioBitrate = prefs.getInt('audioBitrate') ?? _audioBitrate;
       _noiseSuppressor = prefs.getBool('noiseSuppressor') ?? _noiseSuppressor;
       _echoCanceler = prefs.getBool('echoCanceler') ?? _echoCanceler;
+      _smartMode = prefs.getString('smartMode') ?? _smartMode;
       _corner = const {'topLeft', 'topRight', 'bottomLeft', 'bottomRight'}.contains(prefs.getString('corner'))
           ? prefs.getString('corner')!
           : _corner;
@@ -477,6 +479,7 @@ class _StudioScreenState extends State<StudioScreen> {
         _recordingFormat = savedFormat;
       }
       _scenes = Scene.decodeList(prefs.getString('scenes'));
+      _smartMode = prefs.getString('smartMode') ?? _smartMode;
     });
     // Stream URL/key lives in Keystore-backed storage, not plaintext prefs.
     final storedUrl = await OpenObsStream.secureLoad('streamUrl');
@@ -525,6 +528,7 @@ class _StudioScreenState extends State<StudioScreen> {
     prefs.setDouble('chroma', _chromaSensitivity);
     prefs.setString('recordFormat', _recordingFormat);
     prefs.setString('scenes', Scene.encodeList(_scenes));
+    prefs.setString('smartMode', _smartMode);
   }
 
   /// Sends the current text style and overlay transform to the native side.
@@ -706,6 +710,30 @@ class _StudioScreenState extends State<StudioScreen> {
     _url.text = prefix;
     _url.selection = TextSelection.collapsed(offset: prefix.length);
     setState(() {});
+  }
+
+  void _applySmartMode(String mode) {
+    if (mode == 'performance') {
+      setState(() {
+        _quality = QualityPreset.all[2]; // 1080p
+        _videoFps = 60;
+        _bitrateKbps = 5000;
+      });
+    } else if (mode == 'saver') {
+      setState(() {
+        _quality = QualityPreset.all[0]; // 480p
+        _videoFps = 30;
+        _bitrateKbps = 1500;
+      });
+    } else {
+      // balanced: keep current or default 720p
+      setState(() {
+        _quality = QualityPreset.all[1]; // 720p
+        _videoFps = 30;
+        _bitrateKbps = 2500;
+      });
+    }
+    _saveSettings();
   }
 
   Color _statusColor(BuildContext context) {
@@ -2317,6 +2345,34 @@ class _StudioScreenState extends State<StudioScreen> {
               _lockLandscape = v;
               _saveSettings();
             }),
+          ),
+          const SizedBox(height: 8),
+          // Smart Performance Mode selector
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: [
+                const Text('Mode Performa', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                const Spacer(),
+                DropdownButton<String>(
+                  value: _smartMode,
+                  underline: const SizedBox.shrink(),
+                  dropdownColor: _cardBg(context),
+                  items: const [
+                    DropdownMenuItem(value: 'balanced', child: Text('Seimbang', style: TextStyle(fontSize: 12))),
+                    DropdownMenuItem(value: 'performance', child: Text('Performa Maksimal', style: TextStyle(fontSize: 12))),
+                    DropdownMenuItem(value: 'saver', child: Text('Hemat Baterai', style: TextStyle(fontSize: 12))),
+                  ],
+                  onChanged: (String? value) {
+                    if (value != null) {
+                      setState(() => _smartMode = value);
+                      _applySmartMode(value);
+                      _saveSettings();
+                    }
+                  },
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 8),
           Row(

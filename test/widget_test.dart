@@ -1201,6 +1201,22 @@ void main() {
     expect(field.controller?.text, 'rtmp://live.twitch.tv/app/');
   });
 
+  testWidgets('smart performance mode dapat diubah dan tersimpan', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pengaturan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mode Performa'), findsOneWidget);
+    await tester.tap(find.text('Performa Maksimal'));
+    await tester.pumpAndSettle();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('smartMode'), 'performance');
+  });
+
   testWidgets('quick filter tampil saat live di deck utama', (tester) async {
     tester.view.physicalSize = const Size(400, 4000);
     tester.view.devicePixelRatio = 1.0;
