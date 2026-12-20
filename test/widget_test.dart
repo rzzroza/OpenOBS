@@ -154,7 +154,7 @@ void main() {
     }
     await tester.tap(find.text('Tambah Filter'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Sepia'));
+    await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'Sepia'));
     await tester.pumpAndSettle();
     expect(sent('addVideoFilter', 'sepia'), isTrue);
     expect(find.widgetWithText(InputChip, 'Sepia'), findsOneWidget);
@@ -166,7 +166,7 @@ void main() {
 
     await tester.tap(find.text('Tambah Filter'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Sepia'));
+    await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'Sepia'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Hapus Semua'));
     await tester.pumpAndSettle();
