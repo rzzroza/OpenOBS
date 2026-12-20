@@ -107,6 +107,9 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private var audioVolume = 100 // percent
     private var audioMuted = false
     private var micFilters = true
+    private var echoCanceler = true
+    private var noiseSuppressor = true
+    private var customAudioBitrate = 128 * 1024
     private var overlayBitmap: Bitmap? = null
     private var overlayFilter: ImageFilterRender? = null
     private var textFilter: TextFilterRender? = null
@@ -360,6 +363,9 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             "start" -> {
                 recordRequested = call.argument<Boolean>("record") ?: false
                 micFilters = call.argument<Boolean>("filters") ?: true
+                echoCanceler = call.argument<Boolean>("echoCanceler") ?: true
+                noiseSuppressor = call.argument<Boolean>("noiseSuppressor") ?: true
+                customAudioBitrate = (call.argument<Int>("audioBitrate") ?: (128 * 1024)).coerceIn(32 * 1024, 320 * 1024)
                 resolutionPreset = call.argument<Int>("resolution") ?: 1
                 videoBitrate = call.argument<Int>("bitrate") ?: (2500 * 1024)
                 useHevc = call.argument<Boolean>("hevc") ?: false
@@ -370,6 +376,9 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             "startScreen" -> {
                 recordRequested = call.argument<Boolean>("record") ?: false
                 micFilters = call.argument<Boolean>("filters") ?: true
+                echoCanceler = call.argument<Boolean>("echoCanceler") ?: true
+                noiseSuppressor = call.argument<Boolean>("noiseSuppressor") ?: true
+                customAudioBitrate = (call.argument<Int>("audioBitrate") ?: (128 * 1024)).coerceIn(32 * 1024, 320 * 1024)
                 resolutionPreset = call.argument<Int>("resolution") ?: 1
                 videoBitrate = call.argument<Int>("bitrate") ?: (2500 * 1024)
                 useHevc = call.argument<Boolean>("hevc") ?: false
@@ -638,7 +647,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 }
                 if (useHevc) s.setVideoCodec(VideoCodec.H265)
                 val video = s.prepareVideo(w, h, videoBitrate, 30, 2, rotation)
-                val audio = s.prepareAudio(44100, true, 128 * 1024, echoCanceler = micFilters, noiseSuppressor = micFilters)
+                val audio = s.prepareAudio(44100, true, customAudioBitrate, echoCanceler = micFilters && echoCanceler, noiseSuppressor = micFilters && noiseSuppressor)
                 if (!video || !audio) {
                     result.error("PREPARE_FAILED", "Encoder rejected ${w}x${h} settings", null)
                     return
@@ -772,7 +781,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             }
             if (useHevc) s.setVideoCodec(VideoCodec.H265)
             val video = s.prepareVideo(w, h, videoBitrate, 30)
-            val audio = s.prepareAudio(44100, true, 128 * 1024, echoCanceler = micFilters, noiseSuppressor = micFilters)
+            val audio = s.prepareAudio(44100, true, customAudioBitrate, echoCanceler = micFilters && echoCanceler, noiseSuppressor = micFilters && noiseSuppressor)
             if (!video || !audio) {
                 result.error("PREPARE_FAILED", "Encoder rejected ${w}x${h} settings", null)
                 return
@@ -808,7 +817,8 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         synchronized(adaptiveLock) {
             initialBitrate = videoBitrate
             currentBitrate = videoBitrate
-            lastLowerAt = 0L
+            // Mulai dari sekarang: kenaikan pertama baru setelah 30 detik stabil.
+            lastLowerAt = android.os.SystemClock.elapsedRealtime()
             lastRaiseAt = android.os.SystemClock.elapsedRealtime()
         }
     }

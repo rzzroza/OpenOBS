@@ -606,6 +606,19 @@ void main() {
       isTrue,
     );
     expect((await SharedPreferences.getInstance()).getBool('muted'), isFalse);
+
+    // Bitrate audio & filter mikrofon bisa diatur dan tersimpan.
+    expect(find.text('Bitrate Audio'), findsOneWidget);
+    await tester.tap(find.text('128 kbps'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('192 kbps').last);
+    await tester.pumpAndSettle();
+    expect((await SharedPreferences.getInstance()).getInt('audioBitrate'), 192);
+
+    expect(find.text('Noise Suppressor'), findsOneWidget);
+    await tester.tap(find.text('Noise Suppressor'));
+    await tester.pumpAndSettle();
+    expect((await SharedPreferences.getInstance()).getBool('noiseSuppressor'), isFalse);
   });
 
   testWidgets('hotkey diabaikan saat mengetik atau sheet terbuka', (tester) async {

@@ -39,6 +39,9 @@ class OpenObsStream {
     int retries = 3,
     bool hevc = false,
     bool internalAudio = false,
+    bool noiseSuppressor = true,
+    bool echoCanceler = true,
+    int audioBitrate = 128 * 1024,
   }) async {
     final ok = await _channel.invokeMethod<bool>('start', {
       'url': url,
@@ -49,6 +52,9 @@ class OpenObsStream {
       'retries': retries,
       'hevc': hevc,
       'internalAudio': internalAudio,
+      'noiseSuppressor': noiseSuppressor,
+      'echoCanceler': echoCanceler,
+      'audioBitrate': audioBitrate,
     });
     return ok ?? false;
   }
@@ -64,6 +70,9 @@ class OpenObsStream {
     int retries = 3,
     bool hevc = false,
     bool internalAudio = false,
+    bool noiseSuppressor = true,
+    bool echoCanceler = true,
+    int audioBitrate = 128 * 1024,
   }) async {
     final ok = await _channel.invokeMethod<bool>('startScreen', {
       'url': url,
@@ -74,6 +83,9 @@ class OpenObsStream {
       'retries': retries,
       'hevc': hevc,
       'internalAudio': internalAudio,
+      'noiseSuppressor': noiseSuppressor,
+      'echoCanceler': echoCanceler,
+      'audioBitrate': audioBitrate,
     });
     return ok ?? false;
   }

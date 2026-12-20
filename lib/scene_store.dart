@@ -65,37 +65,48 @@ class Scene {
         'filters': filters,
       };
 
+  static const _corners = {'topLeft', 'topRight', 'bottomLeft', 'bottomRight'};
+
   factory Scene.fromJson(Map<String, Object?> json) => Scene(
         name: json['name'] as String? ?? 'Scene',
         url: json['url'] as String? ?? '',
         overlayText: json['overlayText'] as String? ?? '',
-        overlayScale: (json['overlayScale'] as num?)?.toInt() ?? 18,
-        overlayPosition: json['overlayPosition'] as String? ?? 'topRight',
-        overlayTextSize: (json['textSize'] as num?)?.toInt() ?? 24,
+        overlayScale: ((json['overlayScale'] as num?)?.toInt() ?? 18).clamp(5, 50).toInt(),
+        overlayPosition: _corners.contains(json['overlayPosition'])
+            ? json['overlayPosition'] as String
+            : 'topRight',
+        overlayTextSize: ((json['textSize'] as num?)?.toInt() ?? 24).clamp(12, 72).toInt(),
         overlayTextColor: (json['textColor'] as num?)?.toInt() ?? 0xFFFFFFFF,
         overlayTextBgColor: (json['textBgColor'] as num?)?.toInt() ?? 0x8C000000,
-        overlayRotation: (json['rotation'] as num?)?.toInt() ?? 0,
-        overlayOpacity: (json['opacity'] as num?)?.toDouble() ?? 1.0,
+        overlayRotation: ((json['rotation'] as num?)?.toInt() ?? 0).clamp(-180, 180).toInt(),
+        overlayOpacity: ((json['opacity'] as num?)?.toDouble() ?? 1.0).clamp(0.2, 1.0).toDouble(),
         mirror: json['mirror'] as bool? ?? false,
-        chromaSensitivity: (json['chroma'] as num?)?.toDouble() ?? 0.8,
-        volume: (json['volume'] as num?)?.toInt() ?? 100,
+        chromaSensitivity: ((json['chroma'] as num?)?.toDouble() ?? 0.8).clamp(0.1, 1.0).toDouble(),
+        volume: ((json['volume'] as num?)?.toInt() ?? 100).clamp(0, 100).toInt(),
         mute: json['mute'] as bool? ?? false,
-        bitrateKbps: (json['bitrate'] as num?)?.toInt() ?? 2500,
+        bitrateKbps: ((json['bitrate'] as num?)?.toInt() ?? 2500).clamp(500, 8000).toInt(),
         record: json['record'] as bool? ?? true,
         landscape: json['landscape'] as bool? ?? false,
         filters: [...((json['filters'] as List?) ?? const []).map((f) => f.toString())],
       );
 
-  /// Parses the persisted scene list. Missing or invalid JSON yields [].
+  /// Parses the persisted scene list. Missing, invalid JSON or entries with
+  /// wrong value types are skipped instead of crashing the app at startup.
   static List<Scene> decodeList(String? raw) {
     if (raw == null || raw.isEmpty) return [];
     try {
       final data = jsonDecode(raw);
       if (data is! List) return [];
-      return [
-        for (final e in data)
-          if (e is Map) Scene.fromJson(e.cast<String, Object?>()),
-      ];
+      final scenes = <Scene>[];
+      for (final e in data) {
+        if (e is! Map) continue;
+        try {
+          scenes.add(Scene.fromJson(e.cast<String, Object?>()));
+        } catch (_) {
+          // Satu scene rusak tidak boleh membuang scene lainnya.
+        }
+      }
+      return scenes;
     } on FormatException {
       return [];
     }

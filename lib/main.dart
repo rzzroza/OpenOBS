@@ -289,8 +289,12 @@ class _StudioScreenState extends State<StudioScreen> {
   String _stats = '';
   bool _live = false;
   QualityPreset _quality = QualityPreset.all[1];
-  int _volume = 100;
-  bool _muted = false;
+  /// Format audio bitrate choices in kbps.
+  static const _audioBitrateOptions = [64, 96, 128, 160, 192];
+
+  int _audioBitrate = 128; // kbps
+  bool _noiseSuppressor = true;
+  bool _echoCanceler = true;
   Duration _liveFor = Duration.zero;
   Timer? _ticker;
   int _fps = 0;
@@ -319,6 +323,7 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _streamingSession = false;
   int _countdownLeft = 0;
   String _recordPath = '';
+  DateTime? _recordStartedAt;
   String _recordingFormat = 'mp4';
   bool _paused = false;
   double _chromaSensitivity = 0.8;
@@ -413,7 +418,12 @@ class _StudioScreenState extends State<StudioScreen> {
       _screen = prefs.getBool('screen') ?? _screen;
       _volume = prefs.getInt('volume') ?? _volume;
       _muted = prefs.getBool('muted') ?? _muted;
-      _corner = prefs.getString('corner') ?? _corner;
+      _audioBitrate = prefs.getInt('audioBitrate') ?? _audioBitrate;
+      _noiseSuppressor = prefs.getBool('noiseSuppressor') ?? _noiseSuppressor;
+      _echoCanceler = prefs.getBool('echoCanceler') ?? _echoCanceler;
+      _corner = const {'topLeft', 'topRight', 'bottomLeft', 'bottomRight'}.contains(prefs.getString('corner'))
+          ? prefs.getString('corner')!
+          : _corner;
       _overlayScale = prefs.getInt('overlayScale') ?? _overlayScale;
       _overlayText = prefs.getString('overlayText') ?? _overlayText;
       _textSize = prefs.getInt('textSize') ?? _textSize;
@@ -433,7 +443,10 @@ class _StudioScreenState extends State<StudioScreen> {
       _lockLandscape = prefs.getBool('lockLandscape') ?? _lockLandscape;
       _hotkeys = prefs.getBool('hotkeys') ?? _hotkeys;
       _chromaSensitivity = prefs.getDouble('chroma') ?? _chromaSensitivity;
-      _recordingFormat = prefs.getString('recordFormat') ?? _recordingFormat;
+      final savedFormat = prefs.getString('recordFormat');
+      if (savedFormat != null && _formatLabels.containsKey(savedFormat)) {
+        _recordingFormat = savedFormat;
+      }
       _scenes = Scene.decodeList(prefs.getString('scenes'));
     });
   }
@@ -448,6 +461,9 @@ class _StudioScreenState extends State<StudioScreen> {
     prefs.setBool('screen', _screen);
     prefs.setInt('volume', _volume);
     prefs.setBool('muted', _muted);
+    prefs.setInt('audioBitrate', _audioBitrate);
+    prefs.setBool('noiseSuppressor', _noiseSuppressor);
+    prefs.setBool('echoCanceler', _echoCanceler);
     prefs.setString('corner', _corner);
     prefs.setInt('overlayScale', _overlayScale);
     prefs.setString('overlayText', _overlayText);
@@ -625,6 +641,7 @@ class _StudioScreenState extends State<StudioScreen> {
     _ticker?.cancel();
     _url.dispose();
     _textOverlay.dispose();
+    _filenamePattern.dispose();
     _level.dispose();
     super.dispose();
   }
@@ -771,6 +788,9 @@ class _StudioScreenState extends State<StudioScreen> {
               retries: _reconnect ? 3 : 0,
               hevc: _hevc,
               internalAudio: _internalAudio,
+              audioBitrate: _audioBitrate * 1024,
+              noiseSuppressor: _noiseSuppressor,
+              echoCanceler: _echoCanceler,
             )
           : await OpenObsStream.start(
               url,
@@ -781,8 +801,12 @@ class _StudioScreenState extends State<StudioScreen> {
               retries: _reconnect ? 3 : 0,
               hevc: _hevc,
               internalAudio: _internalAudio,
+              audioBitrate: _audioBitrate * 1024,
+              noiseSuppressor: _noiseSuppressor,
+              echoCanceler: _echoCanceler,
             );
       if (ok && mounted && token == _startToken) {
+        _recordStartedAt = DateTime.now();
         setState(() {
           _live = true;
           _streamingSession = url.isNotEmpty;
@@ -836,7 +860,7 @@ class _StudioScreenState extends State<StudioScreen> {
         try {
           await OpenObsStream.renameRecording(
             recordPath,
-            _recordingBaseName(_filenamePattern.text, DateTime.now()),
+            _recordingBaseName(_filenamePattern.text, _recordStartedAt ?? DateTime.now()),
           );
         } catch (_) {
           // Keep the native name when the rename is rejected.
@@ -857,6 +881,7 @@ class _StudioScreenState extends State<StudioScreen> {
           _status = 'idle';
           _stats = '';
           _recordPath = '';
+          _recordStartedAt = null;
           _paused = false;
           _fps = 0;
           _dropped = 0;
@@ -1066,6 +1091,27 @@ class _StudioScreenState extends State<StudioScreen> {
       ),
     );
     if (name == null || name.isEmpty || !mounted) return;
+    // Menimpa scene lama tanpa konfirmasi berarti kehilangan konfigurasi.
+    if (_scenes.any((s) => s.name == name)) {
+      final replace = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Timpa scene?'),
+          content: Text('Scene "$name" sudah ada.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Timpa'),
+            ),
+          ],
+        ),
+      );
+      if (replace != true || !mounted) return;
+    }
     final scene = _currentScene(name);
     setState(() {
       final i = _scenes.indexWhere((s) => s.name == name);
@@ -2200,10 +2246,13 @@ class _StudioScreenState extends State<StudioScreen> {
             title: const Text('Simpan Rekaman ke File', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
             subtitle: Text('Simpan salinan lokal bersamaan dengan siaran', style: TextStyle(fontSize: 11, color: _hint(context))),
             value: _record,
-            onChanged: (v) => setState(() {
-              _record = v;
-              _saveSettings();
-            }),
+            // Saat live, rekaman berjalan di native: ubah setelah berhenti.
+            onChanged: _live
+                ? null
+                : (v) => setState(() {
+                      _record = v;
+                      _saveSettings();
+                    }),
           ),
           Row(
             children: [
@@ -2399,6 +2448,53 @@ class _StudioScreenState extends State<StudioScreen> {
             },
           ),
           _VuMeter(level: _level, effectiveLiveRed: _effectiveLiveRed, effectiveAccent: _effectiveAccent, hintColor: _hint(context)),
+          const Divider(),
+          Row(
+            children: [
+              const Expanded(child: Text('Bitrate Audio', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
+              DropdownButton<int>(
+                value: _audioBitrate,
+                underline: const SizedBox.shrink(),
+                dropdownColor: _cardBg(context),
+                items: [
+                  for (final b in _audioBitrateOptions)
+                    DropdownMenuItem(value: b, child: Text('$b kbps')),
+                ],
+                onChanged: _live
+                    ? null
+                    : (v) {
+                        if (v != null) {
+                          setState(() => _audioBitrate = v);
+                          _saveSettings();
+                        }
+                      },
+              ),
+            ],
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Noise Suppressor', style: TextStyle(fontSize: 14)),
+            subtitle: Text('Kurangi suara latar', style: TextStyle(fontSize: 11, color: _hint(context))),
+            value: _noiseSuppressor,
+            onChanged: _live
+                ? null
+                : (v) => setState(() {
+                      _noiseSuppressor = v;
+                      _saveSettings();
+                    }),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Echo Canceler', style: TextStyle(fontSize: 14)),
+            subtitle: Text('Kurangi gema dari speaker', style: TextStyle(fontSize: 11, color: _hint(context))),
+            value: _echoCanceler,
+            onChanged: _live
+                ? null
+                : (v) => setState(() {
+                      _echoCanceler = v;
+                      _saveSettings();
+                    }),
+          ),
         ],
       ),
       const SizedBox(height: 20),

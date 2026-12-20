@@ -194,3 +194,79 @@ Requirements:
 - `tasks/todo.md` diperbarui sesuai hasil.
 
 Verifikasi: `flutter analyze`, `flutter test`, file mockup ada dan valid.
+
+---
+
+## Wave 2
+
+## Task 10: Styling Overlay Lanjutan (ukuran, warna, opacity, rotasi)
+Konteks: OBS punya properti teks dan transform penuh. Sekarang teks overlay
+memakai ukuran 24 dan warna putih tetap.
+
+Files: plugin Kotlin, `openobs_stream.dart`, `lib/main.dart`,
+`lib/scene_store.dart`, `test/widget_test.dart`.
+
+Requirements:
+- Native `setTextOverlay` menerima arg opsional `size` (12..72), `color`
+  (ARGB int), `bgColor` (ARGB int). Backward compatible: tanpa arg = perilaku
+  lama. Pakai `TextFilterRender.setText(text, size, color, bgColor, null)`.
+- Native `setOverlayTransform` {rotation (-180..180), opacity (0.2..1.0)}
+  berlaku untuk logo dan teks via `BaseObjectFilterRender.setRotation/setAlpha`.
+- UI di kartu Overlay: slider ukuran teks, opacity, rotasi; swatch warna teks
+  dan latar (hitam transparan default).
+- Persist semua nilai dan masukkan ke model Scene (JSON dengan default aman
+  untuk data lama).
+- Test widget: ubah slider/ warna, mock channel menerima argumen benar,
+  scene menyimpan/memulihkan nilai.
+
+Verifikasi: AAR cek `TextFilterRender.setText` dan
+`BaseObjectFilterRender.setRotation/setAlpha`; `flutter analyze`, `flutter test`.
+
+## Task 11: Tangkap Screenshot (OBS Screenshot)
+Konteks: OBS punya screenshot source/output.
+
+Files: plugin Kotlin, `openobs_stream.dart`, `lib/main.dart`,
+`test/widget_test.dart`.
+
+Requirements:
+- Native `takeScreenshot`: pakai `stream.getGlInterface().takePhoto(callback)`
+  (cek AAR), simpan PNG ke folder Pictures aplikasi, kembalikan path.
+- UI: tombol kamera di quick actions; tampilkan SnackBar dengan aksi
+  "Bagikan" memakai FileProvider (add path Pictures ke `openobs_file_paths.xml`
+  dan method `shareRecording`/baru dengan MIME image/png).
+- Test widget: mock channel mengembalikan path, SnackBar muncul.
+
+Verifikasi: AAR `GlInterface.takePhoto`, `TakePhotoCallback`; `flutter analyze`,
+`flutter test`.
+
+## Task 12: Pola Nama File Rekaman + Countdown Konfigurasi
+Konteks: OBS punya pola nama file dan delay mulai.
+
+Files: `lib/main.dart`, `test/widget_test.dart`.
+
+Requirements:
+- Pola nama file dengan token `%CCYY %MM %DD %HH %mm %ss` dan teks bebas,
+  default `openobs_%CCYY-%MM-%DD_%HH-%mm-%ss`. Validasi: ekstensi ditambahkan
+  otomatis sesuai format rekaman, karakter path terlarang dibersihkan.
+- Preview nama file di Pengaturan.
+- Countdown detik bisa diatur 0..10 (default 3) dan dipakai `_start()`.
+- Persist keduanya. Test widget: pola dirender benar, countdown 0 melewati
+  dialog.
+
+Verifikasi: `flutter analyze`, `flutter test`.
+
+## Task 13: Ekspor/Impor Scene Collection
+Konteks: OBS punya Profile/Scene Collection import-export. Tanpa file picker
+native, pakai clipboard.
+
+Files: `lib/main.dart`, `test/widget_test.dart`.
+
+Requirements:
+- Tombol "Ekspor Scene" menyalin JSON semua scene ke clipboard dan membuka
+  dialog teks yang bisa dipilih.
+- Tombol "Impor Scene" membuka dialog tempel JSON, validasi lewat
+  `Scene.decodeList`, gabungkan dengan nama unik (suffix " (2)") dan simpan.
+- Error JSON rusak ditampilkan jelas, tidak crash.
+- Test widget: ekspor ke clipboard berisi scene; impor JSON baru menambah chip.
+
+Verifikasi: `flutter analyze`, `flutter test`.
