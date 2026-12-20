@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A" />
+      <stop offset="100%" stop-color="#020617" />
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#EF4444" />
+      <stop offset="100%" stop-color="#DC2626" />
+    </linearGradient>
+  </defs>
+  <!-- Rounded background -->
+  <rect width="120" height="120" rx="28" fill="url(#bg)" />
+  
+  <!-- Outer signal waves -->
+  <path d="M 32 40 A 30 30 0 0 1 88 40" fill="none" stroke="#EF4444" stroke-width="4" stroke-linecap="round" opacity="0.4"/>
+  <path d="M 24 30 A 42 42 0 0 1 96 30" fill="none" stroke="#EF4444" stroke-width="4" stroke-linecap="round" opacity="0.2"/>
+
+  <!-- Center lens / broadcast symbol -->
+  <circle cx="60" cy="65" r="24" fill="none" stroke="url(#accent)" stroke-width="6" />
+  <circle cx="60" cy="65" r="9" fill="url(#accent)" />
+
+  <!-- Live dot badge -->
+  <circle cx="94" cy="26" r="6" fill="#EF4444" />
+  <circle cx="94" cy="26" r="10" fill="#EF4444" opacity="0.3" />
+</svg>

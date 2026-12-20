@@ -1,5 +1,7 @@
 # OpenOBS Mobile
 
+![OpenOBS Logo](docs/logo.svg)
+
 [![CI](https://github.com/rzzroza/OpenOBS/actions/workflows/ci.yml/badge.svg)](https://github.com/rzzroza/OpenOBS/actions/workflows/ci.yml)
 [![Latest APK](https://img.shields.io/github/v/release/rzzroza/OpenOBS?label=latest%20APK&color=blue)](https://github.com/rzzroza/OpenOBS/releases/tag/latest-apk)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/rzzroza/OpenOBS)
