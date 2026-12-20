@@ -94,6 +94,16 @@ void main() {
     expect(find.text('FPS'), findsOneWidget);
     expect(find.text('Dropped Frames'), findsOneWidget);
     expect(find.text('Level dB'), findsOneWidget);
+
+    // Retry habis: UI jangan tetap "live"; sesi dihentikan otomatis.
+    await messenger.handlePlatformMessage(
+      'com.openobs.stream/control',
+      const StandardMethodCodec().encodeMethodCall(const MethodCall('status', 'reconnect exhausted')),
+      (_) {},
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Mulai Rekam'), findsOneWidget);
+    expect(find.text('Koneksi habis, siaran dihentikan'), findsOneWidget);
   });
 
   testWidgets('video filter card adds, removes and clears filters', (tester) async {

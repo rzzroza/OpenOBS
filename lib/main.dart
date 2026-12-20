@@ -312,7 +312,7 @@ class _StudioScreenState extends State<StudioScreen> {
   Duration _recordFor = Duration.zero;
   int _recordingBytes = 0;
   bool _hevc = false;
-  int _fps = 30;
+  int _videoFps = 30;
   bool _internalAudio = false;
   bool _mirror = false;
   bool _adaptiveBitrate = false;
@@ -321,6 +321,7 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _lockLandscape = false;
   bool _hotkeys = true;
   bool _starting = false;
+  bool _stopping = false;
   bool _streamingSession = false;
   int _countdownLeft = 0;
   String _recordPath = '';
@@ -402,6 +403,16 @@ class _StudioScreenState extends State<StudioScreen> {
         } else {
           _status = status;
           if (status == 'connected') _live = true;
+          // Retry habis: siaran benar-benar mati. Jangan biarkan UI
+          // menampilkan "live" padahal tidak ada koneksi.
+          if (status == 'reconnect exhausted' && (_live || _starting)) {
+            _status = 'Koneksi habis';
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && (_live || _starting)) {
+                _stop(reason: 'Koneksi habis, siaran dihentikan');
+              }
+            });
+          }
         }
       });
     });
@@ -436,7 +447,7 @@ class _StudioScreenState extends State<StudioScreen> {
       _bitrateKbps = prefs.getInt('bitrateKbps') ?? _bitrateKbps;
       _hevc = prefs.getBool('hevc') ?? _hevc;
       final savedFps = prefs.getInt('fps');
-      if (savedFps != null && const {24, 30, 60}.contains(savedFps)) _fps = savedFps;
+      if (savedFps != null && const {24, 30, 60}.contains(savedFps)) _videoFps = savedFps;
       _internalAudio = prefs.getBool('internalAudio') ?? _internalAudio;
       _mirror = prefs.getBool('mirror') ?? _mirror;
       _adaptiveBitrate = prefs.getBool('adaptiveBitrate') ?? _adaptiveBitrate;
@@ -477,7 +488,7 @@ class _StudioScreenState extends State<StudioScreen> {
     prefs.setDouble('overlayOpacity', _overlayOpacity);
     prefs.setInt('bitrateKbps', _bitrateKbps);
     prefs.setBool('hevc', _hevc);
-    prefs.setInt('fps', _fps);
+    prefs.setInt('fps', _videoFps);
     prefs.setBool('internalAudio', _internalAudio);
     prefs.setBool('mirror', _mirror);
     prefs.setBool('adaptiveBitrate', _adaptiveBitrate);
@@ -795,7 +806,7 @@ class _StudioScreenState extends State<StudioScreen> {
               audioBitrate: _audioBitrate * 1024,
               noiseSuppressor: _noiseSuppressor,
               echoCanceler: _echoCanceler,
-              fps: _fps,
+              fps: _videoFps,
             )
           : await OpenObsStream.start(
               url,
@@ -809,7 +820,7 @@ class _StudioScreenState extends State<StudioScreen> {
               audioBitrate: _audioBitrate * 1024,
               noiseSuppressor: _noiseSuppressor,
               echoCanceler: _echoCanceler,
-              fps: _fps,
+              fps: _videoFps,
             );
       if (ok && mounted && token == _startToken) {
         _recordStartedAt = DateTime.now();
@@ -854,10 +865,12 @@ class _StudioScreenState extends State<StudioScreen> {
     }
   }
 
-  Future<void> _stop() async {
+  Future<void> _stop({String? reason}) async {
+    if (_stopping) return;
     HapticFeedback.heavyImpact();
     _startToken++;
     final recordPath = _recordPath;
+    _stopping = true;
     try {
       await OpenObsStream.stop();
       if (recordPath.isNotEmpty) {
@@ -872,6 +885,9 @@ class _StudioScreenState extends State<StudioScreen> {
           // Keep the native name when the rename is rejected.
         }
       }
+      if (reason != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(reason)));
+      }
     } on PlatformException catch (e) {
       if (mounted) setState(() => _status = 'error: ${e.message}');
     } finally {
@@ -883,8 +899,9 @@ class _StudioScreenState extends State<StudioScreen> {
           _live = false;
           _streamingSession = false;
           _starting = false;
+          _stopping = false;
           _countdownLeft = 0;
-          _status = 'idle';
+          _status = reason ?? 'idle';
           _stats = '';
           _recordPath = '';
           _recordStartedAt = null;
@@ -2152,7 +2169,7 @@ class _StudioScreenState extends State<StudioScreen> {
             children: [
               const Expanded(child: Text('Frame Rate (FPS)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
               DropdownButton<int>(
-                value: _fps,
+                value: _videoFps,
                 underline: const SizedBox.shrink(),
                 dropdownColor: _cardBg(context),
                 items: const [
@@ -2164,7 +2181,7 @@ class _StudioScreenState extends State<StudioScreen> {
                     ? null
                     : (v) {
                         if (v != null) {
-                          setState(() => _fps = v);
+                          setState(() => _videoFps = v);
                           _saveSettings();
                         }
                       },
