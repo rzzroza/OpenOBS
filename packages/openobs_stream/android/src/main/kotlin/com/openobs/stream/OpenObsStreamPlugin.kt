@@ -134,6 +134,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private var overlayCorner = "topRight"
     private var overlayScale = 18
     private var useHevc = false
+    private var videoFps = 30
     private var maxRetries = 3
     private var retriesLeft = 0
     private var lastUrl = ""
@@ -369,6 +370,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 resolutionPreset = call.argument<Int>("resolution") ?: 1
                 videoBitrate = call.argument<Int>("bitrate") ?: (2500 * 1024)
                 useHevc = call.argument<Boolean>("hevc") ?: false
+                videoFps = (call.argument<Int>("fps") ?: 30).coerceIn(15, 60)
                 internalAudio = call.argument<Boolean>("internalAudio") ?: false
                 val retries = call.argument<Int>("retries") ?: 3
                 start(call.argument<String>("url").orEmpty(), retries, result)
@@ -382,6 +384,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 resolutionPreset = call.argument<Int>("resolution") ?: 1
                 videoBitrate = call.argument<Int>("bitrate") ?: (2500 * 1024)
                 useHevc = call.argument<Boolean>("hevc") ?: false
+                videoFps = (call.argument<Int>("fps") ?: 30).coerceIn(15, 60)
                 internalAudio = call.argument<Boolean>("internalAudio") ?: false
                 val retries = call.argument<Int>("retries") ?: 3
                 startScreen(call.argument<String>("url").orEmpty(), retries, result)
@@ -646,7 +649,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                     else -> 1280 to 720
                 }
                 if (useHevc) s.setVideoCodec(VideoCodec.H265)
-                val video = s.prepareVideo(w, h, videoBitrate, 30, 2, rotation)
+                val video = s.prepareVideo(w, h, videoBitrate, videoFps, 2, rotation)
                 val audio = s.prepareAudio(44100, true, customAudioBitrate, echoCanceler = micFilters && echoCanceler, noiseSuppressor = micFilters && noiseSuppressor)
                 if (!video || !audio) {
                     result.error("PREPARE_FAILED", "Encoder rejected ${w}x${h} settings", null)
@@ -780,7 +783,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 else -> 720 to 1280
             }
             if (useHevc) s.setVideoCodec(VideoCodec.H265)
-            val video = s.prepareVideo(w, h, videoBitrate, 30)
+            val video = s.prepareVideo(w, h, videoBitrate, videoFps)
             val audio = s.prepareAudio(44100, true, customAudioBitrate, echoCanceler = micFilters && echoCanceler, noiseSuppressor = micFilters && noiseSuppressor)
             if (!video || !audio) {
                 result.error("PREPARE_FAILED", "Encoder rejected ${w}x${h} settings", null)

@@ -312,6 +312,7 @@ class _StudioScreenState extends State<StudioScreen> {
   Duration _recordFor = Duration.zero;
   int _recordingBytes = 0;
   bool _hevc = false;
+  int _fps = 30;
   bool _internalAudio = false;
   bool _mirror = false;
   bool _adaptiveBitrate = false;
@@ -434,6 +435,8 @@ class _StudioScreenState extends State<StudioScreen> {
       _textOverlay.text = _overlayText;
       _bitrateKbps = prefs.getInt('bitrateKbps') ?? _bitrateKbps;
       _hevc = prefs.getBool('hevc') ?? _hevc;
+      final savedFps = prefs.getInt('fps');
+      if (savedFps != null && const {24, 30, 60}.contains(savedFps)) _fps = savedFps;
       _internalAudio = prefs.getBool('internalAudio') ?? _internalAudio;
       _mirror = prefs.getBool('mirror') ?? _mirror;
       _adaptiveBitrate = prefs.getBool('adaptiveBitrate') ?? _adaptiveBitrate;
@@ -474,6 +477,7 @@ class _StudioScreenState extends State<StudioScreen> {
     prefs.setDouble('overlayOpacity', _overlayOpacity);
     prefs.setInt('bitrateKbps', _bitrateKbps);
     prefs.setBool('hevc', _hevc);
+    prefs.setInt('fps', _fps);
     prefs.setBool('internalAudio', _internalAudio);
     prefs.setBool('mirror', _mirror);
     prefs.setBool('adaptiveBitrate', _adaptiveBitrate);
@@ -791,6 +795,7 @@ class _StudioScreenState extends State<StudioScreen> {
               audioBitrate: _audioBitrate * 1024,
               noiseSuppressor: _noiseSuppressor,
               echoCanceler: _echoCanceler,
+              fps: _fps,
             )
           : await OpenObsStream.start(
               url,
@@ -804,6 +809,7 @@ class _StudioScreenState extends State<StudioScreen> {
               audioBitrate: _audioBitrate * 1024,
               noiseSuppressor: _noiseSuppressor,
               echoCanceler: _echoCanceler,
+              fps: _fps,
             );
       if (ok && mounted && token == _startToken) {
         _recordStartedAt = DateTime.now();
@@ -2140,6 +2146,30 @@ class _StudioScreenState extends State<StudioScreen> {
               _hevc = v;
               _saveSettings();
             }),
+          ),
+          const Divider(),
+          Row(
+            children: [
+              const Expanded(child: Text('Frame Rate (FPS)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
+              DropdownButton<int>(
+                value: _fps,
+                underline: const SizedBox.shrink(),
+                dropdownColor: _cardBg(context),
+                items: const [
+                  DropdownMenuItem(value: 24, child: Text('24 fps')),
+                  DropdownMenuItem(value: 30, child: Text('30 fps')),
+                  DropdownMenuItem(value: 60, child: Text('60 fps')),
+                ],
+                onChanged: _live
+                    ? null
+                    : (v) {
+                        if (v != null) {
+                          setState(() => _fps = v);
+                          _saveSettings();
+                        }
+                      },
+              ),
+            ],
           ),
           const Divider(),
           SwitchListTile(

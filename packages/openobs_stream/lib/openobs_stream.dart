@@ -42,6 +42,7 @@ class OpenObsStream {
     bool noiseSuppressor = true,
     bool echoCanceler = true,
     int audioBitrate = 128 * 1024,
+    int fps = 30,
   }) async {
     final ok = await _channel.invokeMethod<bool>('start', {
       'url': url,
@@ -55,6 +56,7 @@ class OpenObsStream {
       'noiseSuppressor': noiseSuppressor,
       'echoCanceler': echoCanceler,
       'audioBitrate': audioBitrate,
+      'fps': fps,
     });
     return ok ?? false;
   }
@@ -73,6 +75,7 @@ class OpenObsStream {
     bool noiseSuppressor = true,
     bool echoCanceler = true,
     int audioBitrate = 128 * 1024,
+    int fps = 30,
   }) async {
     final ok = await _channel.invokeMethod<bool>('startScreen', {
       'url': url,
@@ -86,6 +89,7 @@ class OpenObsStream {
       'noiseSuppressor': noiseSuppressor,
       'echoCanceler': echoCanceler,
       'audioBitrate': audioBitrate,
+      'fps': fps,
     });
     return ok ?? false;
   }
