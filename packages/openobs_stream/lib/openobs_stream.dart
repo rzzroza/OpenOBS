@@ -226,6 +226,12 @@ class OpenObsStream {
     return ok ?? false;
   }
 
+  /// Captures the current stream frame as a PNG in the app's Pictures
+  /// folder. Returns the saved path, or null when nothing is running.
+  static Future<String?> takeScreenshot() async {
+    return _channel.invokeMethod<String>('takeScreenshot');
+  }
+
   /// Deletes a recording file. Only files inside the app's recordings
   /// directory are accepted by the native side.
   static Future<bool> deleteRecording(String path) async {

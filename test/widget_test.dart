@@ -697,6 +697,8 @@ void main() {
       app().darkTheme!.colorScheme.primary,
       ColorScheme.fromSeed(seedColor: blueAccent).primary,
     );
+  });
+
   testWidgets('styling overlay: slider dan swatch mengirim argumen channel', (tester) async {
     tester.view.physicalSize = const Size(400, 6000);
     tester.view.devicePixelRatio = 1.0;
@@ -843,5 +845,37 @@ void main() {
     expect(restored.overlayTextBgColor, 0x80000000);
     expect(restored.overlayRotation, 45);
     expect(restored.overlayOpacity, 0.5);
+  });
+
+  testWidgets('tombol foto menampilkan SnackBar dengan aksi Bagikan', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({});
+    final calls = <MethodCall>[];
+    const channel = MethodChannel('com.openobs.stream/control');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'listVideoFilters') return <String>[];
+      if (call.method == 'takeScreenshot') return '/data/files/Pictures/OpenOBS_1.png';
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Foto'));
+    await tester.pumpAndSettle();
+
+    expect(calls.any((c) => c.method == 'takeScreenshot'), isTrue);
+    expect(find.text('Screenshot tersimpan: OpenOBS_1.png'), findsOneWidget);
+    expect(find.text('Bagikan'), findsOneWidget);
+
+    // Selesaikan snackbar agar tidak ada timer tertinggal.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
   });
 }

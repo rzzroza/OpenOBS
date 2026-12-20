@@ -13,6 +13,7 @@ import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
@@ -50,6 +51,7 @@ import com.pedro.library.util.AndroidMuxerRecordController
 import com.pedro.library.util.AndroidMuxerWebmRecordController
 import com.pedro.library.util.FlvMuxerRecordController
 import com.pedro.library.util.Mpeg2TsMuxerRecordController
+import com.pedro.library.view.TakePhotoCallback
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -540,6 +542,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                     result.success(false)
                 }
             }
+            "takeScreenshot" -> takeScreenshot(result)
             else -> result.notImplemented()
         }
     }
@@ -974,12 +977,51 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         }
     }
 
-    /** MIME type for the player/share sheet, by recording extension. */
+    /** MIME type for the player/share sheet, by file extension. */
     private fun mimeFor(path: String): String = when {
+        path.endsWith(".png", ignoreCase = true) -> "image/png"
         path.endsWith(".webm", ignoreCase = true) -> "video/webm"
         path.endsWith(".ts", ignoreCase = true) -> "video/mp2t"
         path.endsWith(".flv", ignoreCase = true) -> "video/x-flv"
         else -> "video/mp4"
+    }
+
+    /**
+     * Captures the current GL frame as a PNG in the app's Pictures folder.
+     * The bitmap arrives on the GL thread, so the result is answered on the
+     * main thread. Returns the saved path, or null when nothing is running.
+     */
+    private fun takeScreenshot(result: MethodChannel.Result) {
+        val s = stream
+        val ctx = appContext
+        if (s == null || ctx == null) {
+            result.success(null)
+            return
+        }
+        try {
+            s.getGlInterface().takePhoto(object : TakePhotoCallback {
+                override fun onTakePhoto(bitmap: Bitmap?) {
+                    var path: String? = null
+                    try {
+                        if (bitmap != null) {
+                            val dir = ctx.getExternalFilesDir(Environment.DIRECTORY_PICTURES)
+                                ?: ctx.filesDir
+                            dir.mkdirs()
+                            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                            val file = File(dir, "OpenOBS_$stamp.png")
+                            file.outputStream().use { out ->
+                                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                            }
+                            path = file.absolutePath
+                        }
+                    } catch (_: Exception) {
+                    }
+                    statsHandler.post { result.success(path) }
+                }
+            })
+        } catch (e: Exception) {
+            result.error("SCREENSHOT_FAILED", e.message, null)
+        }
     }
 
     private fun openRecording(path: String, result: MethodChannel.Result) {

@@ -844,6 +844,26 @@ class _StudioScreenState extends State<StudioScreen> {
     }
   }
 
+  Future<void> _screenshot() async {
+    final path = await OpenObsStream.takeScreenshot();
+    if (!mounted) return;
+    if (path == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gagal menangkap layar / belum ada siaran')),
+      );
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Screenshot tersimpan: ${path.split('/').last}'),
+        action: SnackBarAction(
+          label: 'Bagikan',
+          onPressed: () => OpenObsStream.shareRecording(path),
+        ),
+      ),
+    );
+  }
+
   static const _digitKeys = [
     LogicalKeyboardKey.digit1,
     LogicalKeyboardKey.digit2,
@@ -1745,6 +1765,8 @@ class _StudioScreenState extends State<StudioScreen> {
     return Row(
       children: [
         _quickAction(Icons.cameraswitch_rounded, 'Flip', _flip),
+        const SizedBox(width: 8),
+        _quickAction(Icons.photo_camera_rounded, 'Foto', _screenshot),
         const SizedBox(width: 8),
         _quickAction(Icons.image_rounded, 'Logo', _pickLogo),
         const SizedBox(width: 8),
