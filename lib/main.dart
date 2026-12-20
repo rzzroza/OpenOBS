@@ -2347,32 +2347,49 @@ class _StudioScreenState extends State<StudioScreen> {
             }),
           ),
           const SizedBox(height: 8),
-          // Smart Performance Mode selector
+          // Smart Performance Mode selector (choice chips - avoids dropdown overflow in narrow constraints)
+          // Taps update _smartMode and auto-apply via _applySmartMode
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
               children: [
-                const Expanded(
-                  child: Text('Mode Performa', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                ChoiceChip(
+                  label: const Text('Seimbang', style: TextStyle(fontSize: 11)),
+                  selected: _smartMode == 'balanced',
+                  visualDensity: VisualDensity.compact,
+                  onSelected: (selected) {
+                    if (selected) {
+                      setState(() => _smartMode = 'balanced');
+                      _applySmartMode('balanced');
+                      _saveSettings();
+                    }
+                  },
                 ),
-                Expanded(
-                  child: DropdownButton<String>(
-                    value: _smartMode,
-                    underline: const SizedBox.shrink(),
-                    dropdownColor: _cardBg(context),
-                    items: const [
-                      DropdownMenuItem(value: 'balanced', child: Text('Seimbang', style: TextStyle(fontSize: 12))),
-                      DropdownMenuItem(value: 'performance', child: Text('Performa Maksimal', style: TextStyle(fontSize: 12))),
-                      DropdownMenuItem(value: 'saver', child: Text('Hemat Baterai', style: TextStyle(fontSize: 12))),
-                    ],
-                    onChanged: (String? value) {
-                      if (value != null) {
-                        setState(() => _smartMode = value);
-                        _applySmartMode(value);
-                        _saveSettings();
-                      }
-                    },
-                  ),
+                ChoiceChip(
+                  label: const Text('Performa Maksimal', style: TextStyle(fontSize: 11)),
+                  selected: _smartMode == 'performance',
+                  visualDensity: VisualDensity.compact,
+                  onSelected: (selected) {
+                    if (selected) {
+                      setState(() => _smartMode = 'performance');
+                      _applySmartMode('performance');
+                      _saveSettings();
+                    }
+                  },
+                ),
+                ChoiceChip(
+                  label: const Text('Hemat Baterai', style: TextStyle(fontSize: 11)),
+                  selected: _smartMode == 'saver',
+                  visualDensity: VisualDensity.compact,
+                  onSelected: (selected) {
+                    if (selected) {
+                      setState(() => _smartMode = 'saver');
+                      _applySmartMode('saver');
+                      _saveSettings();
+                    }
+                  },
                 ),
               ],
             ),
