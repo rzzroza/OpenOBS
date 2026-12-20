@@ -360,6 +360,7 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _hotkeys = true;
   bool _autoUpdateCheck = true;
   bool _checkingUpdate = false;
+  String _updateStatus = '';
   String _deviceTier = '';
   int _settingsTab = 0;
   int _settingsView = 0; // 0 = dashboard, 1 = daftar kategori, 2 = sub-halaman
@@ -626,7 +627,24 @@ class _StudioScreenState extends State<StudioScreen> {
     if (_checkingUpdate) return;
     if (silent && !kReleaseMode) return;
     if (!kIsWeb && Platform.environment['FLUTTER_TEST'] == 'true') return;
-    setState(() => _checkingUpdate = true);
+    setState(() {
+      _checkingUpdate = true;
+      _updateStatus = 'Memeriksa update dari server...';
+    });
+    if (!silent && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Row(
+            children: [
+              SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
+              SizedBox(width: 12),
+              Text('Memeriksa pembaruan dari server...'),
+            ],
+          ),
+          duration: Duration(seconds: 10),
+        ),
+      );
+    }
     Map<String, dynamic>? info;
     try {
       final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
@@ -647,19 +665,26 @@ class _StudioScreenState extends State<StudioScreen> {
       info = null;
     }
     if (!mounted) return;
-    setState(() => _checkingUpdate = false);
     final remote = (info?['build'] as num?)?.toInt() ?? 0;
+    final status = info == null
+        ? 'Gagal memeriksa update: tidak bisa menghubungi server. Periksa koneksi internet.'
+        : remote <= 0
+            ? 'Manifest update tidak valid (build server: $remote).'
+            : remote > _appBuildNumber
+                ? 'Update tersedia: server build $remote, terpasang build $_appBuildNumber.'
+                : 'Sudah versi terbaru: build $_appBuildNumber (server build $remote).';
+    setState(() {
+      _checkingUpdate = false;
+      _updateStatus = status;
+    });
+    if (!silent) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    }
     if (remote > _appBuildNumber && info != null) {
       await _showUpdateDialog(info, remote);
     } else if (!silent) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            remote == 0
-                ? 'Gagal memeriksa update (periksa koneksi)'
-                : 'Sudah versi terbaru (Build $_appBuildNumber, Server build $remote)',
-          ),
-        ),
+        SnackBar(content: Text(status)),
       );
     }
   }
@@ -670,31 +695,129 @@ class _StudioScreenState extends State<StudioScreen> {
     final go = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Update tersedia'),
-        content: Text('Versi baru OpenOBS (build $build) siap dipasang. Unduh sekarang?'),
+        title: Text('Pembaruan Tersedia (Build $build)'),
+        content: Text(
+          'Versi terbaru OpenOBS ditemukan di server.\n\n'
+          'Terpasang: Build $_appBuildNumber\n'
+          'Terbaru: Build $build\n'
+          'Sumber: GitHub release latest-apk\n'
+          'File: openobs-$build.apk\n\n'
+          'Tekan "Unduh Sekarang" untuk mulai mengunduh. Progress akan ditampilkan.',
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nanti')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Update Sekarang')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Unduh Sekarang')),
         ],
       ),
     );
+    if (go != true || !mounted) {
+      if (go == false) setState(() => _updateStatus = 'Pembaruan build $build tersedia. Pengguna memilih menunda.');
+      return;
+    }
+    setState(() => _updateStatus = 'Mulai mengunduh pembaruan build $build...');
     if (go != true || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Mengunduh update...')),
+
+    // Show progress dialog
+    final progress = ValueNotifier<int>(-1);
+    final stage = ValueNotifier<String>('Menghubungkan ke server GitHub...');
+    OpenObsStream.onUpdateProgress((percent) {
+      progress.value = percent;
+      stage.value = percent < 0
+          ? 'Mengunduh openobs-$build.apk... (ukuran tidak diketahui)'
+          : 'Mengunduh openobs-$build.apk... $percent%';
+    });
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          title: Text('Mengunduh Pembaruan (Build $build)'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ValueListenableBuilder<int>(
+                valueListenable: progress,
+                builder: (_, p, __) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    LinearProgressIndicator(
+                      value: p < 0 ? null : p / 100,
+                      minHeight: 8,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      p < 0 ? 'Progress: menunggu data...' : 'Progress: $p%',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              ValueListenableBuilder<String>(
+                valueListenable: stage,
+                builder: (_, s, __) => Text(s, style: const TextStyle(fontSize: 13)),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Sumber: GitHub latest-apk\nFile: openobs-$build.apk',
+                style: TextStyle(fontSize: 11, color: _hint(context)),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Jangan tutup aplikasi selama proses ini. Setelah unduhan selesai, dialog pemasangan Android akan muncul.',
+                style: TextStyle(fontSize: 11),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
-    final path = await OpenObsStream.downloadApk(apkUrl, 'openobs-$build.apk');
+
+    String? path;
+    try {
+      path = await OpenObsStream.downloadApk(apkUrl, 'openobs-$build.apk');
+    } on PlatformException catch (e) {
+      path = null;
+      stage.value = 'Gagal: ${e.message ?? e.code}';
+    } catch (e) {
+      path = null;
+      stage.value = 'Gagal: $e';
+    }
     if (!mounted) return;
+    if (path != null) {
+      progress.value = 100;
+      stage.value = 'Unduhan selesai (100%). Membuka pemasang Android...';
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      if (!mounted) return;
+    }
+    Navigator.of(context).pop(); // dismiss progress dialog
+
     if (path == null) {
+      setState(() => _updateStatus = 'Unduhan gagal: ${stage.value}');
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Gagal mengunduh update')),
+        SnackBar(content: Text('Gagal mengunduh pembaruan. ${stage.value}')),
       );
       return;
     }
+
+    setState(() => _updateStatus = 'Unduhan selesai: $path. Membuka installer...');
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Unduhan selesai. Membuka installer APK (build $build)...')),
+    );
+
     final ok = await OpenObsStream.installApk(path);
     if (!mounted) return;
+    setState(() => _updateStatus = ok
+        ? 'APK build $build berhasil diunduh. Ikuti dialog pemasangan Android untuk menyelesaikan update.'
+        : 'APK sudah diunduh ($path), tetapi installer tidak bisa dibuka. Aktifkan izin "Instal aplikasi tidak dikenal" untuk OpenOBS, lalu coba lagi.');
     if (!ok) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Izinkan instal dari sumber ini, lalu coba lagi')),
+        SnackBar(
+          content: Text('Installer gagal dibuka. APK tersimpan di: $path. Aktifkan izin instal dari sumber ini.'),
+          duration: const Duration(seconds: 6),
+        ),
       );
     }
   }
@@ -3516,12 +3639,34 @@ class _StudioScreenState extends State<StudioScreen> {
             }),
           ),
           const Divider(),
+          if (_updateStatus.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline_rounded, size: 14, color: _hint(context)),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Status: $_updateStatus',
+                      style: TextStyle(fontSize: 11, color: _hint(context)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
               onPressed: _checkingUpdate ? null : () => _checkForUpdate(),
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Cek Update Sekarang', style: TextStyle(fontSize: 12)),
+              icon: _checkingUpdate
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.refresh_rounded, size: 18),
+              label: Text(
+                _checkingUpdate ? 'Memeriksa...' : 'Cek Update Sekarang',
+                style: const TextStyle(fontSize: 12),
+              ),
             ),
           ),
         ],

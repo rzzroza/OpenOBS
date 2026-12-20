@@ -21,13 +21,23 @@ class OpenObsStream {
   static const previewViewType = 'com.openobs.stream/preview';
   static const _channel = MethodChannel('com.openobs.stream/control');
 
+  static ValueChanged<int>? _updateProgress;
+
   /// Receives native connection events: connecting, connected, failed: ...,
   /// disconnected, auth error, auth success.
   static void onStatus(ValueChanged<String> handler) {
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'status') handler(call.arguments as String);
+      if (call.method == 'updateProgress') {
+        _updateProgress?.call((call.arguments as num).toInt());
+      }
       return null;
     });
+  }
+
+  /// Receives APK download progress in percent (-1 when size is unknown).
+  static void onUpdateProgress(ValueChanged<int> handler) {
+    _updateProgress = handler;
   }
 
   static Future<bool> start(

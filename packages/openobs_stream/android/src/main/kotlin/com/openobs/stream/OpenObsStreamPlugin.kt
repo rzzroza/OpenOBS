@@ -1071,30 +1071,62 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private fun downloadApk(urlString: String, fileName: String, result: MethodChannel.Result) {
         val app = appContext
         if (app == null || urlString.isEmpty()) {
-            result.success(false)
+            result.error("DOWNLOAD_FAILED", "Konteks aplikasi atau URL tidak tersedia", null)
             return
         }
         val main = android.os.Handler(android.os.Looper.getMainLooper())
         Thread {
             var path: String? = null
+            var error: String? = null
             try {
                 val url = java.net.URL(urlString)
                 val connection = url.openConnection() as java.net.HttpURLConnection
+                connection.instanceFollowRedirects = true
+                connection.connectTimeout = 15000
+                connection.readTimeout = 30000
                 connection.connect()
-                if (connection.responseCode == java.net.HttpURLConnection.HTTP_OK) {
+                val code = connection.responseCode
+                if (code == java.net.HttpURLConnection.HTTP_OK) {
+                    val total = connection.contentLengthLong
                     val dir = app.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: app.filesDir
                     val file = File(dir, fileName)
-                    url.openStream().use { input ->
+                    var received = 0L
+                    var lastPercent = -2
+                    connection.inputStream.use { input ->
                         file.outputStream().use { output ->
-                            input.copyTo(output)
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read <= 0) break
+                                output.write(buffer, 0, read)
+                                received += read
+                                if (total > 0) {
+                                    val percent = ((received * 100) / total).toInt()
+                                    if (percent != lastPercent) {
+                                        lastPercent = percent
+                                        main.post {
+                                            if (::channel.isInitialized) channel.invokeMethod("updateProgress", percent)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
-                    path = file.absolutePath
+                    if (file.length() > 0) {
+                        path = file.absolutePath
+                    } else {
+                        error = "File APK kosong"
+                    }
+                } else {
+                    error = "Server menjawab HTTP $code"
                 }
-            } catch (_: Exception) {
-                path = null
+            } catch (e: Exception) {
+                error = e.message ?: e.javaClass.simpleName
             }
-            main.post { result.success(path) }
+            main.post {
+                if (path != null) result.success(path)
+                else result.error("DOWNLOAD_FAILED", error ?: "Unduhan gagal", null)
+            }
         }.start()
     }
 
