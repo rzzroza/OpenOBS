@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' show FontFeature;
@@ -22,6 +23,13 @@ void main() {
   ));
   runApp(const OpenObsApp());
 }
+
+/// Build number injected by CI (`--dart-define=APP_BUILD_NUMBER=...`).
+const int _appBuildNumber = int.fromEnvironment('APP_BUILD_NUMBER', defaultValue: 0);
+
+/// Manifest written by CI to the latest-apk release: {"build": N, "apk": url}.
+const String _updateManifestUrl =
+    'https://github.com/rzzroza/OpenOBS/releases/download/latest-apk/version.json';
 
 Color _getAccent(String name) {
   switch (name) {
@@ -339,6 +347,8 @@ class _StudioScreenState extends State<StudioScreen> {
   int _countdownSeconds = 3;
   bool _lockLandscape = false;
   bool _hotkeys = true;
+  bool _autoUpdateCheck = true;
+  bool _checkingUpdate = false;
   bool _starting = false;
   bool _stopping = false;
   bool _streamingSession = false;
@@ -486,6 +496,7 @@ class _StudioScreenState extends State<StudioScreen> {
       _filenamePattern.text = prefs.getString('filenamePattern') ?? _defaultFilenamePattern;
       _lockLandscape = prefs.getBool('lockLandscape') ?? _lockLandscape;
       _hotkeys = prefs.getBool('hotkeys') ?? _hotkeys;
+      _autoUpdateCheck = prefs.getBool('autoUpdateCheck') ?? _autoUpdateCheck;
       _chromaSensitivity = prefs.getDouble('chroma') ?? _chromaSensitivity;
       final savedFormat = prefs.getString('recordFormat');
       if (savedFormat != null && _formatLabels.containsKey(savedFormat)) {
@@ -508,6 +519,7 @@ class _StudioScreenState extends State<StudioScreen> {
       final migrated = await OpenObsStream.secureSave('streamUrl', _url.text.trim());
       if (migrated) await prefs.remove('url');
     }
+    if (_autoUpdateCheck) _checkForUpdate(silent: true);
   }
 
   void _saveSettings() {
@@ -546,6 +558,7 @@ class _StudioScreenState extends State<StudioScreen> {
     prefs.setString('filenamePattern', _filenamePattern.text);
     prefs.setBool('lockLandscape', _lockLandscape);
     prefs.setBool('hotkeys', _hotkeys);
+    prefs.setBool('autoUpdateCheck', _autoUpdateCheck);
     prefs.setDouble('chroma', _chromaSensitivity);
     prefs.setString('recordFormat', _recordingFormat);
     prefs.setString('scenes', Scene.encodeList(_scenes));
@@ -555,6 +568,76 @@ class _StudioScreenState extends State<StudioScreen> {
     prefs.setInt('hudTransparency', _hudTransparency);
     prefs.setDouble('hudFontSize', _hudFontSize);
     prefs.setInt('droppedFrames', _droppedFrames);
+  }
+
+  /// Checks the latest-apk release manifest and offers an in-app update.
+  /// Silent mode only reacts when a newer build exists.
+  Future<void> _checkForUpdate({bool silent = false}) async {
+    if (_checkingUpdate) return;
+    // Auto-check only in release builds; widget tests must not hit the network.
+    if (silent && !kReleaseMode) return;
+    if (!kIsWeb && Platform.environment['FLUTTER_TEST'] == 'true') return;
+    setState(() => _checkingUpdate = true);
+    Map<String, dynamic>? info;
+    try {
+      final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+      try {
+        final req = await client.getUrl(Uri.parse(_updateManifestUrl));
+        final res = await req.close().timeout(const Duration(seconds: 12));
+        if (res.statusCode == 200) {
+          info = jsonDecode(await res.transform(utf8.decoder).join()) as Map<String, dynamic>;
+        }
+      } finally {
+        client.close(force: true);
+      }
+    } catch (_) {
+      info = null;
+    }
+    if (!mounted) return;
+    setState(() => _checkingUpdate = false);
+    final remote = (info?['build'] as num?)?.toInt() ?? 0;
+    if (remote > _appBuildNumber && info != null) {
+      await _showUpdateDialog(info, remote);
+    } else if (!silent) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(remote == 0 ? 'Gagal memeriksa update' : 'Aplikasi sudah versi terbaru')),
+      );
+    }
+  }
+
+  Future<void> _showUpdateDialog(Map<String, dynamic> info, int build) async {
+    final apkUrl = info['apk'] as String? ??
+        'https://github.com/rzzroza/OpenOBS/releases/download/latest-apk/app-release.apk';
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Update tersedia'),
+        content: Text('Versi baru OpenOBS (build $build) siap dipasang. Unduh sekarang?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nanti')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Update Sekarang')),
+        ],
+      ),
+    );
+    if (go != true || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Mengunduh update...')),
+    );
+    final path = await OpenObsStream.downloadApk(apkUrl, 'openobs-$build.apk');
+    if (!mounted) return;
+    if (path == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gagal mengunduh update')),
+      );
+      return;
+    }
+    final ok = await OpenObsStream.installApk(path);
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Izinkan instal dari sumber ini, lalu coba lagi')),
+      );
+    }
   }
 
   /// Sends the current text style and overlay transform to the native side.
@@ -1720,6 +1803,13 @@ class _StudioScreenState extends State<StudioScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Cek Update',
+            icon: _checkingUpdate
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.system_update_rounded),
+            onPressed: _checkingUpdate ? null : () => _checkForUpdate(),
+          ),
           IconButton(
             tooltip: 'Panduan RTMP',
             icon: const Icon(Icons.help_outline_rounded),
@@ -3244,6 +3334,35 @@ class _StudioScreenState extends State<StudioScreen> {
           _hotkeyRow(context, 'R', 'Rekam on/off'),
           _hotkeyRow(context, 'F', 'Flip kamera'),
           _hotkeyRow(context, '1-9', 'Terapkan scene N'),
+        ],
+      ),
+      const SizedBox(height: 20),
+      const _SectionHeader(title: 'Update', icon: Icons.system_update_rounded),
+      const SizedBox(height: 8),
+      _SettingsCard(
+        children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Cek Update Otomatis', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            subtitle: Text(
+              'Versi terpasang: build $_appBuildNumber',
+              style: TextStyle(fontSize: 11, color: _hint(context)),
+            ),
+            value: _autoUpdateCheck,
+            onChanged: (v) => setState(() {
+              _autoUpdateCheck = v;
+              _saveSettings();
+            }),
+          ),
+          const Divider(),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _checkingUpdate ? null : () => _checkForUpdate(),
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Cek Update Sekarang', style: TextStyle(fontSize: 12)),
+            ),
+          ),
         ],
       ),
       const SizedBox(height: 20),

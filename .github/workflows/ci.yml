@@ -28,12 +28,13 @@ jobs:
       - run: flutter pub get
       - run: flutter test
       - name: Build release APK
-        run: flutter build apk --release
+        run: flutter build apk --release --build-name=0.1.0 --build-number=${{ github.run_number }} --dart-define=APP_BUILD_NUMBER=${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with:
           name: OpenOBS-apk
           path: build/app/outputs/flutter-apk/app-release.apk
       # APK langsung (tanpa zip) supaya bisa diunduh & di-install dari HP.
+      # version.json dibaca aplikasi untuk auto-update in-app.
       - name: Publish APK to release
         if: github.ref == 'refs/heads/main'
         env:
@@ -42,3 +43,5 @@ jobs:
           gh release create latest-apk --title "OpenOBS APK terbaru" --notes "APK OpenOBS dari commit ${{ github.sha }}" 2>/dev/null || true
           gh release edit latest-apk --title "OpenOBS APK terbaru" --notes "APK OpenOBS dari commit ${{ github.sha }}" 2>/dev/null || true
           gh release upload latest-apk build/app/outputs/flutter-apk/app-release.apk --clobber
+          printf '{"build": %s, "apk": "https://github.com/rzzroza/OpenOBS/releases/download/latest-apk/app-release.apk"}' "${{ github.run_number }}" > version.json
+          gh release upload latest-apk version.json --clobber

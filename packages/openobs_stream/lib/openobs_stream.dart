@@ -312,4 +312,20 @@ class OpenObsStream {
       'newName': newName,
     });
   }
+
+  /// Downloads an APK to app storage. Returns the saved path, or null on
+  /// failure.
+  static Future<String?> downloadApk(String url, String fileName) async {
+    final path = await _channel.invokeMethod<String>('downloadApk', {
+      'url': url,
+      'fileName': fileName,
+    });
+    return (path == null || path == 'false') ? null : path;
+  }
+
+  /// Launches the Android package installer for a downloaded APK.
+  static Future<bool> installApk(String path) async {
+    final ok = await _channel.invokeMethod<bool>('installApk', {'path': path});
+    return ok ?? false;
+  }
 }

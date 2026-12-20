@@ -506,6 +506,23 @@ void main() {
     );
   });
 
+  testWidgets('cek update otomatis dapat dimatikan dan tersimpan', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pengaturan'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Cek Update Otomatis'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cek Update Otomatis'));
+    await tester.pumpAndSettle();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('autoUpdateCheck'), isFalse);
+  });
+
   testWidgets('hotkey keyboard memicu aksi studio', (tester) async {
     tester.view.physicalSize = const Size(400, 4000);
     tester.view.devicePixelRatio = 1.0;

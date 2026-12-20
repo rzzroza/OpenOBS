@@ -556,6 +556,12 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 }
             }
             "takeScreenshot" -> takeScreenshot(result)
+            "downloadApk" -> downloadApk(
+                call.argument<String>("url").orEmpty(),
+                call.argument<String>("fileName") ?: "openobs-update.apk",
+                result,
+            )
+            "installApk" -> installApk(call.argument<String>("path").orEmpty(), result)
             else -> result.notImplemented()
         }
     }
@@ -1040,6 +1046,60 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             })
         } catch (e: Exception) {
             result.error("SCREENSHOT_FAILED", e.message, null)
+        }
+    }
+
+    private fun downloadApk(urlString: String, fileName: String, result: MethodChannel.Result) {
+        val app = appContext
+        if (app == null || urlString.isEmpty()) {
+            result.success(false)
+            return
+        }
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        Thread {
+            var path: String? = null
+            try {
+                val url = java.net.URL(urlString)
+                val connection = url.openConnection() as java.net.HttpURLConnection
+                connection.connect()
+                if (connection.responseCode == java.net.HttpURLConnection.HTTP_OK) {
+                    val dir = app.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: app.filesDir
+                    val file = File(dir, fileName)
+                    url.openStream().use { input ->
+                        file.outputStream().use { output ->
+                            input.copyTo(output)
+                        }
+                    }
+                    path = file.absolutePath
+                }
+            } catch (_: Exception) {
+                path = null
+            }
+            main.post { result.success(path) }
+        }.start()
+    }
+
+    private fun installApk(filePath: String, result: MethodChannel.Result) {
+        val app = appContext
+        if (app == null || filePath.isEmpty()) {
+            result.success(false)
+            return
+        }
+        try {
+            val file = File(filePath)
+            if (!file.exists()) {
+                result.success(false)
+                return
+            }
+            val uri = FileProvider.getUriForFile(app, "${app.packageName}.openobs.fileprovider", file)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            app.startActivity(intent)
+            result.success(true)
+        } catch (e: Exception) {
+            result.success(false)
         }
     }
 
