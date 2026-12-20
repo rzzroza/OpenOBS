@@ -960,4 +960,115 @@ void main() {
 
     await tester.pumpAndSettle();
   });
+
+  testWidgets('ekspor scene menyalin JSON ke clipboard dan menampilkan dialog', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({
+      'scenes': Scene.encodeList([
+        Scene(name: 'Scene A', url: 'rtmp://contoh/live'),
+      ]),
+    });
+    final clipboard = <String>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        clipboard.add((call.arguments as Map)['text'] as String);
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Ekspor Scene'));
+    await tester.pumpAndSettle();
+
+    expect(clipboard, hasLength(1));
+    final exported = Scene.decodeList(clipboard.single);
+    expect(exported.map((s) => s.name).toList(), ['Scene A']);
+    final dialogText = tester.widget<SelectableText>(find.byKey(const Key('exportScenesJson')));
+    expect(dialogText.data, clipboard.single);
+
+    await tester.tap(find.text('Tutup'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('impor scene menambah chip dan memberi suffix nama ganda', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({
+      'scenes': Scene.encodeList([
+        Scene(name: 'Studio', url: 'rtmp://a/live'),
+      ]),
+    });
+
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ChoiceChip, 'Studio'), findsOneWidget);
+
+    await tester.tap(find.text('Impor Scene'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('importScenesField')),
+      Scene.encodeList([
+        Scene(name: 'Studio', url: 'rtmp://b/live'),
+        Scene(name: 'Wawancara', url: 'rtmp://c/live'),
+      ]),
+    );
+    await tester.tap(find.text('Impor'));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(ChoiceChip, 'Studio (2)'), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, 'Wawancara'), findsOneWidget);
+
+    final prefs = await SharedPreferences.getInstance();
+    final saved = Scene.decodeList(prefs.getString('scenes'));
+    expect(saved.map((s) => s.name), containsAll(['Studio', 'Studio (2)', 'Wawancara']));
+    expect(saved.firstWhere((s) => s.name == 'Wawancara').url, 'rtmp://c/live');
+  });
+
+  testWidgets('impor JSON rusak menampilkan error tanpa mengubah scene', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({
+      'scenes': Scene.encodeList([
+        Scene(name: 'Aman', url: 'rtmp://a/live'),
+      ]),
+    });
+
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Impor Scene'));
+    await tester.pumpAndSettle();
+
+    // JSON tidak bisa di-parse.
+    await tester.enterText(find.byKey(const Key('importScenesField')), 'bukan json');
+    await tester.tap(find.text('Impor'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('importScenesError')), findsOneWidget);
+    expect(find.text('JSON tidak valid atau tidak berisi scene.'), findsOneWidget);
+
+    // JSON valid tapi berisi tipe salah: tidak boleh crash.
+    await tester.enterText(find.byKey(const Key('importScenesField')), '[{"name": 5}]');
+    await tester.tap(find.text('Impor'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('importScenesError')), findsOneWidget);
+
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(ChoiceChip, 'Aman'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    expect(Scene.decodeList(prefs.getString('scenes')).map((s) => s.name).toList(), ['Aman']);
+  });
 }

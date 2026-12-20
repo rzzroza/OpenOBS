@@ -1209,6 +1209,108 @@ class _StudioScreenState extends State<StudioScreen> {
     _saveSettings();
   }
 
+  Future<void> _exportScenes() async {
+    final json = Scene.encodeList(_scenes);
+    await Clipboard.setData(ClipboardData(text: json));
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Ekspor Scene'),
+        content: SingleChildScrollView(
+          child: SelectableText(
+            json,
+            key: const Key('exportScenesJson'),
+            style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Tutup'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _importScenes() async {
+    var pasted = '';
+    String? error;
+    final imported = await showDialog<List<Scene>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialog) => AlertDialog(
+          title: const Text('Impor Scene'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                key: const Key('importScenesField'),
+                autofocus: true,
+                minLines: 3,
+                maxLines: 6,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                onChanged: (v) => pasted = v,
+                decoration: const InputDecoration(
+                  labelText: 'JSON scene',
+                  hintText: 'Tempel JSON hasil ekspor di sini',
+                ),
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  error!,
+                  key: const Key('importScenesError'),
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.error),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () {
+                List<Scene> scenes;
+                try {
+                  scenes = Scene.decodeList(pasted.trim());
+                } catch (_) {
+                  // Struktur JSON bisa lolos decode tapi berisi tipe salah.
+                  scenes = const [];
+                }
+                if (scenes.isEmpty) {
+                  setDialog(() {
+                    error = 'JSON tidak valid atau tidak berisi scene.';
+                  });
+                  return;
+                }
+                Navigator.pop(dialogContext, scenes);
+              },
+              child: const Text('Impor'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (imported == null || !mounted) return;
+    setState(() {
+      for (final scene in imported) {
+        var name = scene.name;
+        var suffix = 1;
+        while (_scenes.any((s) => s.name == name)) {
+          suffix++;
+          name = '${scene.name} ($suffix)';
+        }
+        scene.name = name;
+        _scenes.add(scene);
+      }
+    });
+    _saveSettings();
+  }
+
   void _sceneMenu(Scene scene) {
     showModalBottomSheet<void>(
       context: context,
@@ -1876,30 +1978,52 @@ class _StudioScreenState extends State<StudioScreen> {
         borderRadius: BorderRadius.circular(_rCtl),
         border: Border.all(color: _cardBorder(context)),
       ),
-      child: Row(
+      child: Column(
         children: [
-          Expanded(
-            child: _scenes.isEmpty
-                ? Text(
-                    'Belum ada scene. Atur studio lalu simpan.',
-                    style: TextStyle(fontSize: 11, color: _hint(context)),
-                  )
-                : SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [for (final scene in _scenes) _sceneChip(scene)],
-                    ),
-                  ),
+          Row(
+            children: [
+              Expanded(
+                child: _scenes.isEmpty
+                    ? Text(
+                        'Belum ada scene. Atur studio lalu simpan.',
+                        style: TextStyle(fontSize: 11, color: _hint(context)),
+                      )
+                    : SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [for (final scene in _scenes) _sceneChip(scene)],
+                        ),
+                      ),
+              ),
+              const SizedBox(width: 8),
+              TextButton.icon(
+                onPressed: _saveScene,
+                icon: const Icon(Icons.add_rounded, size: 16),
+                label: const Text('Simpan Scene', style: TextStyle(fontSize: 12)),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCtl)),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 8),
-          TextButton.icon(
-            onPressed: _saveScene,
-            icon: const Icon(Icons.add_rounded, size: 16),
-            label: const Text('Simpan Scene', style: TextStyle(fontSize: 12)),
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCtl)),
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: TextButton.icon(
+                  onPressed: _exportScenes,
+                  icon: const Icon(Icons.upload_rounded, size: 16),
+                  label: const Text('Ekspor Scene', style: TextStyle(fontSize: 12)),
+                ),
+              ),
+              Expanded(
+                child: TextButton.icon(
+                  onPressed: _importScenes,
+                  icon: const Icon(Icons.download_rounded, size: 16),
+                  label: const Text('Impor Scene', style: TextStyle(fontSize: 12)),
+                ),
+              ),
+            ],
           ),
         ],
       ),
