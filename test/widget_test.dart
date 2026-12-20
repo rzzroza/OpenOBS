@@ -6,6 +6,14 @@ import 'package:openobs_mobile/scene_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  Future<void> selectTab(WidgetTester tester, String tab) async {
+    final chip = find.byKey(ValueKey('settingsTab-$tab'));
+    await tester.ensureVisible(chip);
+    await tester.pumpAndSettle();
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+  }
+
   test('tier perangkat: flagship hanya jika RAM besar dan SoC kelas atas', () {
     expect(deviceTierFor(12, 'SM8650 Snapdragon 8 Gen 3'), 'Flagship');
     expect(deviceTierFor(7.3, 'MT6835 Dimensity 6100+'), 'Menengah');
@@ -38,8 +46,10 @@ void main() {
     expect(find.byType(TextField), findsWidgets);
     expect(find.text('Rekam Layar (Screen Capture)'), findsOneWidget);
     expect(find.text('Simpan Rekaman ke File'), findsOneWidget);
+    await selectTab(tester, 'Output');
     expect(find.text('Format Rekaman'), findsOneWidget);
     // Video filter card is present even before a stream, with controls off.
+    await selectTab(tester, 'Overlay');
     expect(find.text('OVERLAY & FILTER'), findsOneWidget);
     expect(find.text('Tambah Filter'), findsOneWidget);
   });
@@ -57,9 +67,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('VIDEO'), findsOneWidget);
+    await selectTab(tester, 'Output');
     expect(find.text('OUTPUT'), findsOneWidget);
+    await selectTab(tester, 'Audio');
     expect(find.text('AUDIO'), findsOneWidget);
+    await selectTab(tester, 'Overlay');
     expect(find.text('OVERLAY & FILTER'), findsOneWidget);
+    await selectTab(tester, 'Lainnya');
     expect(find.text('HOTKEY'), findsOneWidget);
     expect(find.text('AKSESIBILITAS'), findsOneWidget);
     expect(find.text('LANJUTAN'), findsOneWidget);
@@ -142,6 +156,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
+    await selectTab(tester, 'Overlay');
 
     expect(find.text('FILTER VIDEO'), findsOneWidget);
     // No stream yet: the add menu does not open.
@@ -205,6 +220,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
+    await selectTab(tester, 'Output');
 
     expect(find.text('Bitrate Adaptif'), findsOneWidget);
     await tester.tap(find.text('Bitrate Adaptif'));
@@ -493,6 +509,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
+    await selectTab(tester, 'Lainnya');
 
     // Kartu Hotkey menampilkan daftar shortcut.
     expect(find.text('Aktifkan Hotkey'), findsOneWidget);
@@ -522,6 +539,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
+    await selectTab(tester, 'Lainnya');
     await tester.ensureVisible(find.text('Cek Update Otomatis'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cek Update Otomatis'));
@@ -651,6 +669,7 @@ void main() {
     expect((await SharedPreferences.getInstance()).getBool('muted'), isFalse);
 
     // Bitrate audio & filter mikrofon bisa diatur dan tersimpan.
+    await selectTab(tester, 'Audio');
     expect(find.text('Bitrate Audio'), findsOneWidget);
     await tester.tap(find.text('128 kbps'));
     await tester.pumpAndSettle();

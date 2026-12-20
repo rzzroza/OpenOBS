@@ -2528,23 +2528,20 @@ class _StudioScreenState extends State<StudioScreen> {
       _ => _videoSettings(context),
     };
     return [
-      SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (var i = 0; i < _settingsTabs.length; i++) ...[
-              if (i > 0) const SizedBox(width: 8),
-              ChoiceChip(
-                key: ValueKey('settingsTab-${_settingsTabs[i].$1}'),
-                label: Text(_settingsTabs[i].$1, style: const TextStyle(fontSize: 12)),
-                avatar: Icon(_settingsTabs[i].$2, size: 14),
-                selected: _settingsTab == i,
-                visualDensity: VisualDensity.compact,
-                onSelected: (_) => setState(() => _settingsTab = i),
-              ),
-            ],
-          ],
-        ),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (var i = 0; i < _settingsTabs.length; i++)
+            ChoiceChip(
+              key: ValueKey('settingsTab-${_settingsTabs[i].$1}'),
+              label: Text(_settingsTabs[i].$1, style: const TextStyle(fontSize: 12)),
+              avatar: Icon(_settingsTabs[i].$2, size: 14),
+              selected: _settingsTab == i,
+              visualDensity: VisualDensity.compact,
+              onSelected: (_) => setState(() => _settingsTab = i),
+            ),
+        ],
       ),
       const SizedBox(height: 12),
       ...section,
@@ -2883,7 +2880,11 @@ class _StudioScreenState extends State<StudioScreen> {
           ),
         ],
       ),
-      const SizedBox(height: 20),
+    ];
+  }
+
+  List<Widget> _outputSettings(BuildContext context) {
+    return [
       const _SectionHeader(title: 'Output', icon: Icons.output_rounded),
       const SizedBox(height: 8),
       _SettingsCard(
@@ -3030,7 +3031,11 @@ class _StudioScreenState extends State<StudioScreen> {
           ),
         ],
       ),
-      const SizedBox(height: 20),
+    ];
+  }
+
+  List<Widget> _audioSettings(BuildContext context) {
+    return [
       const _SectionHeader(title: 'Audio', icon: Icons.mic_rounded),
       const SizedBox(height: 8),
       _SettingsCard(
@@ -3170,7 +3175,11 @@ class _StudioScreenState extends State<StudioScreen> {
           ),
         ],
       ),
-      const SizedBox(height: 20),
+    ];
+  }
+
+  List<Widget> _overlaySettings(BuildContext context) {
+    return [
       const _SectionHeader(title: 'Overlay & Filter', icon: Icons.layers_rounded),
       const SizedBox(height: 8),
       _SettingsCard(
@@ -3430,7 +3439,11 @@ class _StudioScreenState extends State<StudioScreen> {
             ),
         ],
       ),
-      const SizedBox(height: 20),
+    ];
+  }
+
+  List<Widget> _moreSettings(BuildContext context) {
+    return [
       const _SectionHeader(title: 'Hotkey', icon: Icons.keyboard_rounded),
       const SizedBox(height: 8),
       _SettingsCard(
