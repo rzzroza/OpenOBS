@@ -34,11 +34,11 @@ Mobile live streaming and recording studio for Android, built with Flutter and a
 - Android only — the native encoder is Android-optimized; iOS is not supported.
 - 60 FPS and HEVC depend on the device's hardware encoder.
 - Scenes are stored locally; there is no cloud sync between devices.
-- The published APK is a debug build, not a Play Store release.
+- The published APK is a release build signed with a debug key, not a Play Store release.
 
 ## Download
 
-Grab the latest debug APK from the [`latest-apk`](https://github.com/rzzroza/OpenOBS/releases/tag/latest-apk) release.
+Grab the latest APK from the [`latest-apk`](https://github.com/rzzroza/OpenOBS/releases/tag/latest-apk) release.
 
 ## Getting started
 
@@ -75,12 +75,12 @@ packages/openobs_stream/  Native encoder plugin (Kotlin/Android)
 test/                     Unit and widget tests
 docs/                     RTMP guide and UI mockups
 scripts/                  A/V drift self-test utilities
-.github/workflows/ci.yml  CI: test → debug APK → publish latest-apk release
+.github/workflows/ci.yml  CI: test → APK → publish latest-apk release
 ```
 
 ## CI / Releases
 
-Every push runs [`ci.yml`](.github/workflows/ci.yml): `flutter test`, build a debug APK, then publish it to the `latest-apk` release.
+Every push runs [`ci.yml`](.github/workflows/ci.yml): `flutter test`, build an APK, then publish it to the `latest-apk` release.
 
 ## License
 
