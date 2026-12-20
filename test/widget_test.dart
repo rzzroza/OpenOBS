@@ -492,6 +492,62 @@ void main() {
     expect(find.text('Stop'), findsNothing);
   });
 
+  testWidgets('mixer audio: mute toggle dan label dB', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({});
+    final calls = <MethodCall>[];
+    const channel = MethodChannel('com.openobs.stream/control');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'listVideoFilters') return <String>[];
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pengaturan'));
+    await tester.pumpAndSettle();
+
+    // Label dB awal: level 0 berarti -60 dB, peak hold mengikuti.
+    expect(find.text('-60.0 dB'), findsOneWidget);
+    expect(find.text('Peak -60.0 dB'), findsOneWidget);
+
+    // Level 50% dari native: 20*log10(0.5) = -6.0 dB; peak menahan nilai tertinggi.
+    await messenger.handlePlatformMessage(
+      'com.openobs.stream/control',
+      const StandardMethodCodec().encodeMethodCall(const MethodCall('status', 'level: 50')),
+      (_) {},
+    );
+    await tester.pump();
+    expect(find.text('-6.0 dB'), findsOneWidget);
+    expect(find.text('Peak -6.0 dB'), findsOneWidget);
+
+    // Tombol mute: teks status berubah, channel dipanggil, nilai tersimpan.
+    expect(find.text('Mikrofon aktif'), findsOneWidget);
+    await tester.tap(find.text('Mikrofon aktif'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mikrofon bisu'), findsOneWidget);
+    expect(
+      calls.any((c) => c.method == 'setAudioMute' && (c.arguments as Map)['muted'] == true),
+      isTrue,
+    );
+    expect((await SharedPreferences.getInstance()).getBool('muted'), isTrue);
+
+    await tester.tap(find.text('Mikrofon bisu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mikrofon aktif'), findsOneWidget);
+    expect(
+      calls.any((c) => c.method == 'setAudioMute' && (c.arguments as Map)['muted'] == false),
+      isTrue,
+    );
+    expect((await SharedPreferences.getInstance()).getBool('muted'), isFalse);
+  });
+
   testWidgets('hotkey diabaikan saat mengetik atau sheet terbuka', (tester) async {
     tester.view.physicalSize = const Size(400, 4000);
     tester.view.devicePixelRatio = 1.0;

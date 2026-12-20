@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/foundation.dart';
@@ -35,6 +36,13 @@ const _hint = Color(0x99FFFFFF);
 /// Card corner radius. Controls use 12.
 const _rCard = 16.0;
 const _rCtl = 12.0;
+
+/// Native meter reports linear RMS percent (0..100); the mixer shows dBFS.
+double _levelToDb(int level) {
+  if (level <= 0) return -60;
+  final db = 20 * math.log(level / 100) / math.ln10;
+  return db.clamp(-60.0, 0.0).toDouble();
+}
 
 class OpenObsApp extends StatelessWidget {
   const OpenObsApp({super.key});
@@ -1725,73 +1733,66 @@ class _StudioScreenState extends State<StudioScreen> {
           const SizedBox(height: 4),
           Row(
             children: [
-              IconButton(
-                style: IconButton.styleFrom(
-                  backgroundColor: _muted ? _liveRed.withAlpha(40) : Colors.transparent,
-                ),
-                icon: Icon(_muted ? Icons.mic_off_rounded : Icons.mic_rounded),
-                color: _muted ? _liveRed : _hint,
-                tooltip: 'Mute Mikrofon',
-                onPressed: _toggleMute,
-              ),
+              const Icon(Icons.settings_voice_rounded, size: 14, color: _hint),
+              const SizedBox(width: 8),
               Expanded(
-                child: Slider(
-                  value: _volume.toDouble(),
-                  min: 0,
-                  max: 100,
-                  divisions: 20,
-                  onChanged: (v) {
-                    setState(() => _volume = v.round());
-                  },
-                  onChangeEnd: (_) {
-                    OpenObsStream.setAudioVolume(_volume);
-                    _saveSettings();
-                  },
+                child: Text(
+                  _screen && _internalAudio
+                      ? 'Sumber audio: internal layar + mikrofon'
+                      : 'Sumber audio: mikrofon kamera',
+                  style: const TextStyle(fontSize: 11, color: _hint),
                 ),
-              ),
-              SizedBox(
-                width: 44,
-                child: Text('$_volume%', style: const TextStyle(fontSize: 12, fontFamily: 'monospace')),
               ),
             ],
           ),
-          // Live VU meter: only this subtree rebuilds at 10 Hz.
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-            child: Row(
-              children: [
-                const Icon(Icons.graphic_eq, size: 14, color: _hint),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: ValueListenableBuilder<int>(
-                    valueListenable: _level,
-                    builder: (context, level, _) => TweenAnimationBuilder<double>(
-                      tween: Tween<double>(begin: 0, end: level / 100),
-                      duration: const Duration(milliseconds: 120),
-                      curve: Curves.easeOut,
-                      builder: (context, value, _) => ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: LinearProgressIndicator(
-                          value: value.clamp(0.0, 1.0).toDouble(),
-                          minHeight: 6,
-                          backgroundColor: const Color(0xFF2A2A2A),
-                          valueColor: AlwaysStoppedAnimation(
-                            value > 0.85
-                                ? _liveRed
-                                : value > 0.6
-                                    ? Colors.amber
-                                    : _accent,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const Text('VU', style: TextStyle(fontSize: 10, color: _hint, fontWeight: FontWeight.w600)),
-              ],
+          if (!_screen)
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text(
+                'Audio internal layar hanya tersedia di mode Rekam Layar (butuh izin proyeksi layar).',
+                style: TextStyle(fontSize: 10, color: _hint),
+              ),
             ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              OutlinedButton.icon(
+                onPressed: _toggleMute,
+                icon: Icon(_muted ? Icons.mic_off_rounded : Icons.mic_rounded, size: 18),
+                label: Text(
+                  _muted ? 'Mikrofon bisu' : 'Mikrofon aktif',
+                  style: const TextStyle(fontSize: 12),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _muted ? _liveRed : _okGreen,
+                  side: BorderSide(color: _muted ? _liveRed : _cardBorder),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCtl)),
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '$_volume%',
+                style: const TextStyle(fontSize: 12, fontFamily: 'monospace', color: _accent),
+              ),
+            ],
           ),
+          Slider(
+            value: _volume.toDouble(),
+            min: 0,
+            max: 100,
+            divisions: 20,
+            label: 'Volume $_volume%',
+            onChanged: (v) {
+              setState(() => _volume = v.round());
+            },
+            onChangeEnd: (_) {
+              OpenObsStream.setAudioVolume(_volume);
+              _saveSettings();
+            },
+          ),
+          // Live VU meter: only this subtree rebuilds at 10 Hz.
+          _VuMeter(level: _level),
         ],
       ),
       const SizedBox(height: 20),
@@ -2150,4 +2151,111 @@ class _LiveBadge extends StatelessWidget {
           ],
         ),
       );
+}
+
+/// OBS-style VU meter: dBFS scale (-60..0), numeric level and peak hold.
+class _VuMeter extends StatefulWidget {
+  const _VuMeter({required this.level});
+
+  final ValueListenable<int> level;
+
+  @override
+  State<_VuMeter> createState() => _VuMeterState();
+}
+
+class _VuMeterState extends State<_VuMeter> {
+  static const _floor = -60.0;
+  double _db = _floor;
+  double _peak = _floor;
+  int _holdTicks = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _db = _levelToDb(widget.level.value);
+    _peak = _db;
+    widget.level.addListener(_onLevel);
+  }
+
+  @override
+  void dispose() {
+    widget.level.removeListener(_onLevel);
+    super.dispose();
+  }
+
+  void _onLevel() {
+    final db = _levelToDb(widget.level.value);
+    setState(() {
+      _db = db;
+      if (db >= _peak) {
+        _peak = db;
+        _holdTicks = 15; // 1.5 s at the native 10 Hz meter rate.
+      } else if (_holdTicks > 0) {
+        _holdTicks--;
+      } else {
+        _peak = math.max(db, _peak - 0.5);
+      }
+    });
+  }
+
+  Color get _color => _db > -6 ? _liveRed : _db > -18 ? Colors.amber : _accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final fill = ((_db - _floor) / -_floor).clamp(0.0, 1.0).toDouble();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.graphic_eq, size: 14, color: _hint),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: fill,
+                    minHeight: 8,
+                    backgroundColor: const Color(0xFF2A2A2A),
+                    valueColor: AlwaysStoppedAnimation(_color),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 72,
+                child: Text(
+                  '${_db.toStringAsFixed(1)} dB',
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontFamily: 'monospace',
+                    color: Colors.white70,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Row(
+            children: [
+              const SizedBox(width: 22),
+              Text(
+                'Peak ${_peak.toStringAsFixed(1)} dB',
+                style: const TextStyle(
+                  fontSize: 10,
+                  color: _hint,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+              const Spacer(),
+              const Text('-60..0 dB', style: TextStyle(fontSize: 10, color: _hint)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
