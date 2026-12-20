@@ -913,7 +913,7 @@ class _StudioScreenState extends State<StudioScreen> {
           _starting = false;
           _stopping = false;
           _countdownLeft = 0;
-          _status = reason ?? 'idle';
+          _status = 'idle';
           _stats = '';
           _recordPath = '';
           _recordStartedAt = null;

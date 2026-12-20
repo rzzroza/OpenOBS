@@ -107,7 +107,9 @@ void main() {
   });
 
   testWidgets('video filter card adds, removes and clears filters', (tester) async {
-    tester.view.physicalSize = const Size(400, 4000);
+    // Taller viewport: going live inserts the stats card above the filter
+    // section, which would otherwise stay unbuilt in the lazy list.
+    tester.view.physicalSize = const Size(400, 8000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
