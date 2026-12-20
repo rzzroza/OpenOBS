@@ -1976,51 +1976,28 @@ class _StudioScreenState extends State<StudioScreen> {
       default:
         align = Alignment.bottomRight;
     }
-    // Connection health calculation
-    double healthRatio = 1.0;
-    if (_videoFps > 0 && _droppedFrames > 0) {
-      healthRatio = (_videoFps / (_videoFps + _droppedFrames)).clamp(0.0, 1.0);
-    }
-    Color healthColor;
-    if (healthRatio >= 0.9) {
-      healthColor = Colors.green; // Good
-    } else if (healthRatio >= 0.7) {
-      healthColor = Colors.amber; // Fair
-    } else {
-      healthColor = Colors.red; // Poor
-    }
     return Positioned(
       key: const Key('telemetryHUD'),
       child: Align(
         alignment: align,
         child: Card(
           elevation: 4,
-          color: Color(0xFF181818),
+          color: const Color(0xFF181818),
           child: Padding(
             padding: const EdgeInsets.all(8.0),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.remove, size: 16, color: healthColor),
+                const Icon(Icons.circle, size: 12, color: Colors.green),
                 const SizedBox(width: 4),
                 Text('$_videoFps fps',
-                    style: TextStyle(fontSize: _hudFontSize, color: healthColor)),
+                    style: TextStyle(fontSize: _hudFontSize, color: Colors.green)),
                 const SizedBox(width: 6),
-                // Use medium text color regardless for simplicity
                 Text('$_droppedFrames dropped',
                     style: const TextStyle(fontSize: 12, color: Colors.white70)),
                 const SizedBox(width: 6),
                 Text('$_bitrateKbps kbps',
                     style: TextStyle(fontSize: _hudFontSize, color: Colors.amber)),
-                const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                  decoration: BoxDecoration(
-                    color: healthColor.withAlpha(50),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(healthColor == Colors.green ? Icons.signal_cellular_4_bar : healthColor == Colors.amber ? Icons.signal_cellular_3_bar : Icons.signal_cellular_0_bar, size: 14, color: healthColor),
-                ),
               ],
             ),
           ),
