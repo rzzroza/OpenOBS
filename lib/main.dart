@@ -2357,21 +2357,22 @@ class _StudioScreenState extends State<StudioScreen> {
                 ),
                 Expanded(
                   child: DropdownButton<String>(
-                  value: _smartMode,
-                  underline: const SizedBox.shrink(),
-                  dropdownColor: _cardBg(context),
-                  items: const [
-                    DropdownMenuItem(value: 'balanced', child: Text('Seimbang', style: TextStyle(fontSize: 12))),
-                    DropdownMenuItem(value: 'performance', child: Text('Performa Maksimal', style: TextStyle(fontSize: 12))),
-                    DropdownMenuItem(value: 'saver', child: Text('Hemat Baterai', style: TextStyle(fontSize: 12))),
-                  ],
-                  onChanged: (String? value) {
-                    if (value != null) {
-                      setState(() => _smartMode = value);
-                      _applySmartMode(value);
-                      _saveSettings();
-                    }
-                  },
+                    value: _smartMode,
+                    underline: const SizedBox.shrink(),
+                    dropdownColor: _cardBg(context),
+                    items: const [
+                      DropdownMenuItem(value: 'balanced', child: Text('Seimbang', style: TextStyle(fontSize: 12))),
+                      DropdownMenuItem(value: 'performance', child: Text('Performa Maksimal', style: TextStyle(fontSize: 12))),
+                      DropdownMenuItem(value: 'saver', child: Text('Hemat Baterai', style: TextStyle(fontSize: 12))),
+                    ],
+                    onChanged: (String? value) {
+                      if (value != null) {
+                        setState(() => _smartMode = value);
+                        _applySmartMode(value);
+                        _saveSettings();
+                      }
+                    },
+                  ),
                 ),
               ],
             ),
