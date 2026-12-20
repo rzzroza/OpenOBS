@@ -147,6 +147,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Stop'), findsOneWidget);
 
+    // Going live can rebuild the settings tile; re-expand if it collapsed.
+    if (find.text('Tambah Filter').evaluate().isEmpty) {
+      await tester.tap(find.text('Pengaturan'));
+      await tester.pumpAndSettle();
+    }
     await tester.tap(find.text('Tambah Filter'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sepia'));

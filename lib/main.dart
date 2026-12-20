@@ -2133,6 +2133,9 @@ class _StudioScreenState extends State<StudioScreen> {
     return Theme(
       data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
       child: ExpansionTile(
+        // Stable key: going live inserts the stats card before this tile and
+        // would otherwise recreate it collapsed, hiding the settings below.
+        key: const PageStorageKey<String>('advancedSettings'),
         tilePadding: EdgeInsets.zero,
         childrenPadding: EdgeInsets.zero,
         maintainState: true,
