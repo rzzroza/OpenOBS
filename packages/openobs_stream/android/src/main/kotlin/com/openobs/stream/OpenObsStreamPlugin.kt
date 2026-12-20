@@ -562,6 +562,25 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 result,
             )
             "installApk" -> installApk(call.argument<String>("path").orEmpty(), result)
+            "deviceInfo" -> {
+                val ctx = appContext
+                if (ctx == null) {
+                    result.success(null)
+                } else {
+                    val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+                    val mi = android.app.ActivityManager.MemoryInfo()
+                    am.getMemoryInfo(mi)
+                    result.success(
+                        mapOf(
+                            "ramGb" to mi.totalMem.toDouble() / (1024.0 * 1024.0 * 1024.0),
+                            "hardware" to Build.HARDWARE,
+                            "model" to Build.MODEL,
+                            "socModel" to (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MODEL else ""),
+                            "socManufacturer" to (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MANUFACTURER else ""),
+                        )
+                    )
+                }
+            }
             else -> result.notImplemented()
         }
     }

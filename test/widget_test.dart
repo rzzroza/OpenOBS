@@ -6,6 +6,13 @@ import 'package:openobs_mobile/scene_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('tier perangkat: flagship hanya jika RAM besar dan SoC kelas atas', () {
+    expect(deviceTierFor(12, 'SM8650 Snapdragon 8 Gen 3'), 'Flagship');
+    expect(deviceTierFor(7.3, 'MT6835 Dimensity 6100+'), 'Menengah');
+    expect(deviceTierFor(12, 'MT6835 Dimensity 6100+'), 'Menengah');
+    expect(deviceTierFor(6, 'SM8650 Snapdragon 8 Gen 3'), 'Menengah');
+  });
+
   testWidgets('studio screen shows controls', (tester) async {
     // Narrow phone width (portrait layout) but tall, so the lazy
     // ListView builds every card in one pass.

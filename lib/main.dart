@@ -24,6 +24,17 @@ void main() {
   runApp(const OpenObsApp());
 }
 
+/// Hardware tier from RAM and SoC string: 'Flagship' or 'Menengah'.
+/// Flaghsip only when both RAM > 8 GB and a high-end SoC name is detected.
+String deviceTierFor(double ramGb, String soc) {
+  final s = soc.toLowerCase();
+  final flagshipSoc = s.contains('sm8') ||
+      s.contains('mt69') ||
+      s.contains('dimensity 9') ||
+      s.contains('snapdragon 8');
+  return ramGb > 8 && flagshipSoc ? 'Flagship' : 'Menengah';
+}
+
 /// Build number injected by CI (`--dart-define=APP_BUILD_NUMBER=...`).
 const int _appBuildNumber = int.fromEnvironment('APP_BUILD_NUMBER', defaultValue: 0);
 
@@ -349,6 +360,7 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _hotkeys = true;
   bool _autoUpdateCheck = true;
   bool _checkingUpdate = false;
+  String _deviceTier = '';
   bool _starting = false;
   bool _stopping = false;
   bool _streamingSession = false;
@@ -497,6 +509,7 @@ class _StudioScreenState extends State<StudioScreen> {
       _lockLandscape = prefs.getBool('lockLandscape') ?? _lockLandscape;
       _hotkeys = prefs.getBool('hotkeys') ?? _hotkeys;
       _autoUpdateCheck = prefs.getBool('autoUpdateCheck') ?? _autoUpdateCheck;
+      _deviceTier = prefs.getString('deviceTier') ?? _deviceTier;
       _chromaSensitivity = prefs.getDouble('chroma') ?? _chromaSensitivity;
       final savedFormat = prefs.getString('recordFormat');
       if (savedFormat != null && _formatLabels.containsKey(savedFormat)) {
@@ -519,6 +532,7 @@ class _StudioScreenState extends State<StudioScreen> {
       final migrated = await OpenObsStream.secureSave('streamUrl', _url.text.trim());
       if (migrated) await prefs.remove('url');
     }
+    await _autoTuneToDevice(prefs);
     if (_autoUpdateCheck) _checkForUpdate(silent: true);
   }
 
@@ -559,6 +573,7 @@ class _StudioScreenState extends State<StudioScreen> {
     prefs.setBool('lockLandscape', _lockLandscape);
     prefs.setBool('hotkeys', _hotkeys);
     prefs.setBool('autoUpdateCheck', _autoUpdateCheck);
+    prefs.setString('deviceTier', _deviceTier);
     prefs.setDouble('chroma', _chromaSensitivity);
     prefs.setString('recordFormat', _recordingFormat);
     prefs.setString('scenes', Scene.encodeList(_scenes));
@@ -568,6 +583,39 @@ class _StudioScreenState extends State<StudioScreen> {
     prefs.setInt('hudTransparency', _hudTransparency);
     prefs.setDouble('hudFontSize', _hudFontSize);
     prefs.setInt('droppedFrames', _droppedFrames);
+  }
+
+  /// First-launch calibration: pick a safe profile from RAM + SoC.
+  /// Mid-range devices get 720p30/2000kbps; flagships unlock 1080p60/5000kbps.
+  Future<void> _autoTuneToDevice(SharedPreferences prefs) async {
+    if (prefs.getBool('hardwareAutoTuned') == true) return;
+    if (!kIsWeb && Platform.environment['FLUTTER_TEST'] == 'true') return;
+    Map<String, dynamic>? info;
+    try {
+      info = await OpenObsStream.deviceInfo();
+    } catch (_) {
+      return;
+    }
+    if (info == null || !mounted) return;
+    final ram = (info['ramGb'] as num?)?.toDouble() ?? 4;
+    final soc = '${info['socModel'] ?? ''} ${info['socManufacturer'] ?? ''} ${info['hardware'] ?? ''}';
+    final tier = deviceTierFor(ram, soc);
+    setState(() {
+      _deviceTier = tier;
+      if (tier == 'Flagship') {
+        _quality = QualityPreset.all[2]; // 1080p
+        _videoFps = 60;
+        _bitrateKbps = 5000;
+        _smartMode = 'performance';
+      } else {
+        _quality = QualityPreset.all[1]; // 720p
+        _videoFps = 30;
+        _bitrateKbps = 2000;
+        _smartMode = 'balanced';
+      }
+    });
+    await prefs.setBool('hardwareAutoTuned', true);
+    _saveSettings();
   }
 
   /// Checks the latest-apk release manifest and offers an in-app update.
@@ -2507,6 +2555,28 @@ class _StudioScreenState extends State<StudioScreen> {
               ),
             ],
           ),
+          if (_deviceTier.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Profil perangkat: $_deviceTier',
+                    style: TextStyle(fontSize: 11, color: _hint(context)),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () async {
+                    final prefs = _prefs;
+                    if (prefs == null) return;
+                    await prefs.remove('hardwareAutoTuned');
+                    await _autoTuneToDevice(prefs);
+                  },
+                  child: const Text('Deteksi Ulang', style: TextStyle(fontSize: 11)),
+                ),
+              ],
+            ),
+          ],
           const Divider(),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,

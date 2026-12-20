@@ -328,4 +328,11 @@ class OpenObsStream {
     final ok = await _channel.invokeMethod<bool>('installApk', {'path': path});
     return ok ?? false;
   }
+
+  /// Hardware info for auto-tuning: ramGb, hardware, model, socModel,
+  /// socManufacturer. Null when unavailable.
+  static Future<Map<String, dynamic>?> deviceInfo() async {
+    final info = await _channel.invokeMethod<Map<Object?, Object?>>('deviceInfo');
+    return info?.map((k, v) => MapEntry(k.toString(), v));
+  }
 }
