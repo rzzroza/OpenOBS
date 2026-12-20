@@ -2352,9 +2352,11 @@ class _StudioScreenState extends State<StudioScreen> {
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Row(
               children: [
-                const Text('Mode Performa', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-                const Spacer(),
-                DropdownButton<String>(
+                const Expanded(
+                  child: Text('Mode Performa', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                ),
+                Expanded(
+                  child: DropdownButton<String>(
                   value: _smartMode,
                   underline: const SizedBox.shrink(),
                   dropdownColor: _cardBg(context),
