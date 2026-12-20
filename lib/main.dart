@@ -322,6 +322,13 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _hevc = false;
   String _smartMode = 'balanced'; // balanced, performance, saver
   int _videoFps = 30;
+
+  // Telemetry HUD state
+  String _hudPosition = 'top-right'; // top-left, top-right, bottom-left, bottom-right
+  bool _hudAlwaysOnTop = false;
+  int _hudTransparency = 80; // 0-100 percent
+  double _hudFontSize = 12.0;
+  int _droppedFrames = 0;
   bool _internalAudio = false;
   bool _mirror = false;
   bool _adaptiveBitrate = false;
@@ -480,6 +487,11 @@ class _StudioScreenState extends State<StudioScreen> {
       }
       _scenes = Scene.decodeList(prefs.getString('scenes'));
       _smartMode = prefs.getString('smartMode') ?? _smartMode;
+      _hudPosition = prefs.getString('hudPosition') ?? _hudPosition;
+      _hudAlwaysOnTop = prefs.getBool('hudAlwaysOnTop') ?? _hudAlwaysOnTop;
+      _hudTransparency = prefs.getInt('hudTransparency') ?? _hudTransparency;
+      _hudFontSize = prefs.getDouble('hudFontSize') ?? _hudFontSize;
+      _droppedFrames = (prefs.getInt('droppedFrames') ?? _droppedFrames).clamp(0, 1000);
     });
     // Stream URL/key lives in Keystore-backed storage, not plaintext prefs.
     final storedUrl = await OpenObsStream.secureLoad('streamUrl');
@@ -529,6 +541,11 @@ class _StudioScreenState extends State<StudioScreen> {
     prefs.setString('recordFormat', _recordingFormat);
     prefs.setString('scenes', Scene.encodeList(_scenes));
     prefs.setString('smartMode', _smartMode);
+    prefs.setString('hudPosition', _hudPosition);
+    prefs.setBool('hudAlwaysOnTop', _hudAlwaysOnTop);
+    prefs.setInt('hudTransparency', _hudTransparency);
+    prefs.setDouble('hudFontSize', _hudFontSize);
+    prefs.setInt('droppedFrames', _droppedFrames);
   }
 
   /// Sends the current text style and overlay transform to the native side.
@@ -1720,6 +1737,21 @@ class _StudioScreenState extends State<StudioScreen> {
             builder: (context, constraints) {
               final wide = constraints.maxWidth >= 700;
               final mainCol = <Widget>[
+                // Telemetry HUD banner - visible only when live
+                if (_live)
+                  Container(
+                    color: Color(0xFF181818),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.remove, size: 14, color: Colors.amber),
+                        const SizedBox(width: 6),
+                        Text('_videoFps fps, $_bitrateKbps kbps',
+                            style: TextStyle(fontSize: 11, color: Colors.amber)),
+                      ],
+                    ),
+                  ),
                 _previewCard(context),
                 const SizedBox(height: 12),
                 _statusBar(context),
@@ -1921,6 +1953,48 @@ class _StudioScreenState extends State<StudioScreen> {
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  /// Telemetry HUD visible only when live; shows encoder FPS, dropped frames, actual bitrate.
+  Widget _telemetryHUD(BuildContext context) {
+    if (!_live) return const SizedBox.shrink();
+    // Map position string to alignment
+    Alignment align;
+    switch (_hudPosition) {
+      case 'top-left':
+        align = Alignment.topLeft;
+        break;
+      case 'top-right':
+        align = Alignment.topRight;
+        break;
+      case 'bottom-left':
+        align = Alignment.bottomLeft;
+        break;
+      case 'bottom-right':
+      default:
+        align = Alignment.bottomRight;
+    }
+    return Positioned(
+      key: const Key('telemetryHUD'),
+      child: Align(
+        alignment: align,
+        child: Card(
+          elevation: 2,
+          child: Padding(
+            padding: const EdgeInsets.all(8.0),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.remove, size: 16, color: Colors.amber),
+                const SizedBox(width: 4),
+                Text('$_videoFps fps, $_droppedFrames dropped, $_bitrateKbps kbps',
+                    style: TextStyle(fontSize: _hudFontSize, color: Colors.amber)),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
