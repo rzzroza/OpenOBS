@@ -295,6 +295,8 @@ class _StudioScreenState extends State<StudioScreen> {
   int _audioBitrate = 128; // kbps
   bool _noiseSuppressor = true;
   bool _echoCanceler = true;
+  int _volume = 100;
+  bool _muted = false;
   Duration _liveFor = Duration.zero;
   Timer? _ticker;
   int _fps = 0;
