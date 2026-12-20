@@ -332,6 +332,7 @@ class _StudioScreenState extends State<StudioScreen> {
   String _encoderType = 'AVC (H.264)'; // AVC (H.264), HEVC (H.265), AV1
   bool _gameBoosterDND = true;
   bool _autoSplitRecording = true;
+  bool _internalAudio = false;
   bool _mirror = false;
   bool _adaptiveBitrate = false;
   bool _reconnect = true;
