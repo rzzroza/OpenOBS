@@ -438,6 +438,7 @@ class _StudioScreenState extends State<StudioScreen> {
     setState(() {
       _prefs = prefs;
       _url.text = prefs.getString('url') ?? _url.text;
+      _previewAspect = prefs.getDouble('previewAspect') ?? _previewAspect;
       _quality = QualityPreset.all[(prefs.getInt('quality') ?? 1).clamp(0, QualityPreset.all.length - 1)];
       _filters = prefs.getBool('filters') ?? _filters;
       _record = prefs.getBool('record') ?? _record;
@@ -1857,7 +1858,10 @@ class _StudioScreenState extends State<StudioScreen> {
         label: Text(label, style: const TextStyle(fontSize: 11)),
         selected: _previewAspect == value,
         visualDensity: VisualDensity.compact,
-        onSelected: (_) => setState(() => _previewAspect = value),
+        onSelected: (_) {
+          setState(() => _previewAspect = value);
+          _prefs?.setDouble('previewAspect', value);
+        },
       ),
     );
   }

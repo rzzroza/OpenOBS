@@ -1169,4 +1169,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('vuMeter')), findsOneWidget);
   });
+
+  testWidgets('pilihan aspek preview tersimpan dan dipulihkan', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('9:16'));
+    await tester.pumpAndSettle();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getDouble('previewAspect'), 9 / 16);
+  });
 }
