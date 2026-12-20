@@ -1693,6 +1693,8 @@ class _StudioScreenState extends State<StudioScreen> {
                 _previewCard(context),
                 const SizedBox(height: 12),
                 _statusBar(context),
+                const SizedBox(height: 8),
+                _vuMeter(context),
                 const SizedBox(height: 12),
                 _actionBar(),
                 const SizedBox(height: 10),
@@ -1900,6 +1902,35 @@ class _StudioScreenState extends State<StudioScreen> {
                   ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Bar level mikrofon realtime; hanya bar ini yang rebuild saat level berubah.
+  Widget _vuMeter(BuildContext context) {
+    return RepaintBoundary(
+      key: const Key('vuMeter'),
+      child: ValueListenableBuilder<int>(
+        valueListenable: _level,
+        builder: (context, level, _) {
+          final pct = level.clamp(0, 100);
+          final color = pct >= 85
+              ? _effectiveLiveRed
+              : pct >= 60
+                  ? const Color(0xFFFACC15)
+                  : const Color(0xFF22C55E);
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: SizedBox(
+              height: 6,
+              child: LinearProgressIndicator(
+                value: pct / 100,
+                backgroundColor: _cardBorder(context),
+                valueColor: AlwaysStoppedAnimation<Color>(color),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
