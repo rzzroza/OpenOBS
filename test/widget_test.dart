@@ -341,7 +341,7 @@ void main() {
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
 
-    await selectTab(tester, 'Streaming / RTMP');
+    await selectTab(tester, 'Recording');
     await tester.tap(find.text('MP4'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('WebM').last);
