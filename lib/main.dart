@@ -2932,6 +2932,7 @@ class _StudioScreenState extends State<StudioScreen> {
           ..._scenes.map((scene) => ListTile(
             title: Text(scene.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
             trailing: IconButton(
+              tooltip: 'Hapus scene',
               icon: const Icon(Icons.delete_rounded, color: Colors.red),
               onPressed: () async {
                 final confirmed = await showDialog<bool>(
