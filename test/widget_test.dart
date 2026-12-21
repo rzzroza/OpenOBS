@@ -225,6 +225,8 @@ void main() {
     await closeSettings(tester);
     await tester.tap(find.text('Stop'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Hentikan'));
+    await tester.pumpAndSettle();
     expect(find.text('Mulai Rekam'), findsOneWidget);
   });
 
@@ -834,7 +836,7 @@ void main() {
     expect((await SharedPreferences.getInstance()).getString('themeMode'), 'light');
 
     // Ganti aksen ke Merah: seed theme ikut berubah dan tersimpan.
-    await tester.ensureVisible(find.text('Merah'));
+    await tester.ensureVisible(find.text('Biru'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Biru'));
     await tester.pumpAndSettle();
@@ -1401,6 +1403,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.widgetWithText(FilterChip, 'Hitam Putih'), findsOneWidget);
     await tester.tap(find.text('Stop'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hentikan'));
     await tester.pumpAndSettle();
   });
 
