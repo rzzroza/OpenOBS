@@ -66,14 +66,14 @@ void main() {
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
 
-    await selectTab(tester, 'Video');
+    await selectTab(tester, 'Video Quality');
     expect(find.text('Rekam Layar (Screen Capture)'), findsOneWidget);
-    await selectTab(tester, 'Output');
+    await selectTab(tester, 'Streaming / RTMP');
     expect(find.byType(TextField), findsWidgets);
     expect(find.text('Simpan Rekaman ke File'), findsOneWidget);
     expect(find.text('Format Rekaman'), findsOneWidget);
     // Video filter card is present even before a stream, with controls off.
-    await selectTab(tester, 'Overlay');
+    await selectTab(tester, 'Video Filters');
     expect(find.text('OVERLAY & FILTER'), findsOneWidget);
     expect(find.text('Tambah Filter'), findsOneWidget);
   });
@@ -90,15 +90,15 @@ void main() {
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
 
-    await selectTab(tester, 'Video');
+    await selectTab(tester, 'Video Quality');
     expect(find.text('VIDEO'), findsOneWidget);
-    await selectTab(tester, 'Output');
+    await selectTab(tester, 'Streaming / RTMP');
     expect(find.text('OUTPUT'), findsOneWidget);
     await selectTab(tester, 'Audio');
     expect(find.text('AUDIO'), findsOneWidget);
-    await selectTab(tester, 'Overlay');
+    await selectTab(tester, 'Video Filters');
     expect(find.text('OVERLAY & FILTER'), findsOneWidget);
-    await selectTab(tester, 'Lainnya');
+    await selectTab(tester, 'General');
     expect(find.text('HOTKEY'), findsOneWidget);
     expect(find.text('AKSESIBILITAS'), findsOneWidget);
     expect(find.text('LANJUTAN'), findsOneWidget);
@@ -185,7 +185,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
-    await selectTab(tester, 'Overlay');
+    await selectTab(tester, 'Video Filters');
 
     expect(find.text('FILTER VIDEO'), findsOneWidget);
     // No stream yet: the add menu does not open.
@@ -200,7 +200,7 @@ void main() {
     expect(find.text('Stop'), findsOneWidget);
 
     await openSettings(tester);
-    await selectTab(tester, 'Overlay');
+    await selectTab(tester, 'Video Filters');
     await tester.tap(find.text('Tambah Filter'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'Sepia'));
@@ -250,7 +250,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
-    await selectTab(tester, 'Output');
+    await selectTab(tester, 'Streaming / RTMP');
 
     expect(find.text('Bitrate Adaptif'), findsOneWidget);
     await tester.tap(find.text('Bitrate Adaptif'));
@@ -333,7 +333,7 @@ void main() {
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
 
-    await selectTab(tester, 'Output');
+    await selectTab(tester, 'Streaming / RTMP');
     await tester.tap(find.text('MP4'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('WebM').last);
@@ -499,12 +499,12 @@ void main() {
     await tester.pumpAndSettle();
 
     // Atur nilai khas: teks overlay + mirror.
-    await selectTab(tester, 'Overlay');
+    await selectTab(tester, 'Video Filters');
     final overlayField = find.byType(TextField).last;
     await tester.enterText(overlayField, 'Halo scene');
     await tester.tap(find.text('Pasang'));
     await tester.pumpAndSettle();
-    await selectTab(tester, 'Video');
+    await selectTab(tester, 'Video Quality');
     await tester.tap(find.text('Mirror Preview Kamera'));
     await tester.pumpAndSettle();
     SwitchListTile mirrorTile() => tester.widget<SwitchListTile>(
@@ -523,11 +523,11 @@ void main() {
 
     // Ubah nilai.
     await openSettings(tester);
-    await selectTab(tester, 'Overlay');
+    await selectTab(tester, 'Video Filters');
     await tester.enterText(overlayField, 'Teks lain');
     await tester.tap(find.text('Pasang'));
     await tester.pumpAndSettle();
-    await selectTab(tester, 'Video');
+    await selectTab(tester, 'Video Quality');
     await tester.tap(find.text('Mirror Preview Kamera'));
     await tester.pumpAndSettle();
     expect(mirrorTile().value, isFalse);
@@ -537,9 +537,9 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, 'Scene Tes'));
     await tester.pumpAndSettle();
     await openSettings(tester);
-    await selectTab(tester, 'Video');
+    await selectTab(tester, 'Video Quality');
     expect(mirrorTile().value, isTrue);
-    await selectTab(tester, 'Overlay');
+    await selectTab(tester, 'Video Filters');
     expect(tester.widget<TextField>(overlayField).controller!.text, 'Halo scene');
     await closeSettings(tester);
     expect(
@@ -563,7 +563,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
-    await selectTab(tester, 'Lainnya');
+    await selectTab(tester, 'General');
 
     // Kartu Hotkey menampilkan daftar shortcut.
     expect(find.text('Aktifkan Hotkey'), findsOneWidget);
@@ -593,7 +593,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
-    await selectTab(tester, 'Lainnya');
+    await selectTab(tester, 'General');
     await tester.ensureVisible(find.text('Cek Update Otomatis'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cek Update Otomatis'));
@@ -775,7 +775,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Fokus di TextField: hotkey diabaikan.
-    await selectTab(tester, 'Output');
+    await selectTab(tester, 'Streaming / RTMP');
     await tester.tap(find.byType(TextField).first);
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
@@ -808,10 +808,10 @@ void main() {
     await tester.pumpWidget(const OpenObsApp());
     await tester.pumpAndSettle();
 
-    // Default: tema gelap, aksen Merah.
+    // Default: tema gelap, aksen Biru.
     MaterialApp app() => tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app().themeMode, ThemeMode.dark);
-    final defaultAccent = const Color(0xFFEF4444);
+    final defaultAccent = const Color(0xFF38BDF8);
     expect(
       app().darkTheme!.colorScheme.primary,
       ColorScheme.fromSeed(seedColor: defaultAccent, brightness: Brightness.dark).primary,
@@ -821,7 +821,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Ganti tema ke Terang.
-    await selectTab(tester, 'Lainnya');
+    await selectTab(tester, 'General');
     await tester.ensureVisible(find.text('Gelap'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Gelap'));
@@ -833,19 +833,19 @@ void main() {
     expect(app().themeMode, ThemeMode.light);
     expect((await SharedPreferences.getInstance()).getString('themeMode'), 'light');
 
-    // Ganti aksen ke Biru: seed theme ikut berubah dan tersimpan.
+    // Ganti aksen ke Merah: seed theme ikut berubah dan tersimpan.
     await tester.ensureVisible(find.text('Merah'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Merah'));
+    await tester.tap(find.text('Biru'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Biru').last);
+    await tester.ensureVisible(find.text('Merah').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Biru').last);
+    await tester.tap(find.text('Merah').last);
     await tester.pumpAndSettle();
-    final blueAccent = const Color(0xFF38BDF8);
+    final redAccent = const Color(0xFFEF4444);
     expect(
       app().darkTheme!.colorScheme.primary,
-      ColorScheme.fromSeed(seedColor: blueAccent, brightness: Brightness.dark).primary,
+      ColorScheme.fromSeed(seedColor: redAccent, brightness: Brightness.dark).primary,
     );
   });
 
@@ -874,7 +874,7 @@ void main() {
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
 
-    await selectTab(tester, 'Overlay');
+    await selectTab(tester, 'Video Filters');
     await tester.enterText(find.byType(TextField).last, 'Halo');
     await tester.tap(find.text('Pasang'));
     await tester.pumpAndSettle();
@@ -945,7 +945,7 @@ void main() {
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
 
-    await selectTab(tester, 'Overlay');
+    await selectTab(tester, 'Video Filters');
     Slider sizeSlider() => tester.widget<Slider>(find.byKey(const Key('textSizeSlider')));
     sizeSlider().onChanged!(48);
     await tester.pump();
@@ -960,7 +960,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await openSettings(tester);
-    await selectTab(tester, 'Overlay');
+    await selectTab(tester, 'Video Filters');
     // Ubah lagi lalu terapkan scene: nilai lama kembali.
     sizeSlider().onChanged!(60);
     await tester.pump();
@@ -972,7 +972,7 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, 'Overlay Tes'));
     await tester.pumpAndSettle();
     await openSettings(tester);
-    await selectTab(tester, 'Overlay');
+    await selectTab(tester, 'Video Filters');
     expect(sizeSlider().value, 48);
 
     final prefs = await SharedPreferences.getInstance();
@@ -1063,7 +1063,7 @@ void main() {
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
 
-    await selectTab(tester, 'Output');
+    await selectTab(tester, 'Streaming / RTMP');
     final field = find.byKey(const Key('filenamePatternField'));
     expect(field, findsOneWidget);
     String preview() => tester.widget<Text>(find.byKey(const Key('filenamePreview'))).data!;
@@ -1288,7 +1288,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
-    await selectTab(tester, 'Output');
+    await selectTab(tester, 'Streaming / RTMP');
 
     final field = tester.widget<TextField>(
       find.byWidgetPredicate((w) =>
@@ -1329,7 +1329,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
-    await selectTab(tester, 'Output');
+    await selectTab(tester, 'Streaming / RTMP');
     await tester.tap(find.text('Twitch'));
     await tester.pumpAndSettle();
     final field = tester.widget<TextField>(
@@ -1348,7 +1348,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
-    await selectTab(tester, 'Video');
+    await selectTab(tester, 'Video Quality');
     expect(find.text('Mode Performa'), findsOneWidget);
     await tester.tap(find.text('Performa Maksimal'));
     await tester.pumpAndSettle();
@@ -1365,7 +1365,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
-    await selectTab(tester, 'Video');
+    await selectTab(tester, 'Video Quality');
     expect(find.text('Hardware Encoder'), findsOneWidget);
     await tester.ensureVisible(find.text('AVC (H.264)'));
     await tester.pumpAndSettle();
