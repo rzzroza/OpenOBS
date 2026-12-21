@@ -2074,17 +2074,7 @@ class _StudioScreenState extends State<StudioScreen> {
               title: Text(_settingsView == 2 ? _settingsTabs[_settingsTab].$1 : 'Pengaturan'),
             )
           : AppBar(
-        title: Row(
-          children: [
-            Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(color: _effectiveAccent, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 8),
-            const Text('OpenOBS'),
-          ],
-        ),
+        title: const Text('OpenOBS'),
         actions: [
           _connectionIndicator(),
           const SizedBox(width: 10),
@@ -2756,73 +2746,112 @@ class _StudioScreenState extends State<StudioScreen> {
   ];
 
   static const _settingsSubtitles = [
-    'Hotkey, tema, aksesibilitas, update, tentang',
-    'Kamera, layar, resolusi, FPS, orientasi',
-    'Mikrofon, bitrate audio, noise suppressor, VU meter',
-    'Destinasi RTMP, format rekaman, bitrate, encoder',
-    'Simpan Rekaman ke File, Format Rekaman',
-    'Teks overlay, filter video, watermark',
-    'Daftar scene, apply, rename, delete',
-    'Tema, akcent, text scale, warna',
-    'Adaptive bitrate, reconnect, countdown',
-    'Fitur lanjutan lainnya',
+    'Hotkey, update',
+    'Kamera, resolusi, FPS, HUD',
+    'Mic, bitrate, noise, VU',
+    'URL, bitrate adaptif, reconnect',
+    'Format, nama file, path',
+    'Overlay, filter, watermark',
+    'Apply, rename, hapus',
+    'Tema, aksen, teks',
+    'Mode performa, countdown',
+    'Tentang, panduan, bantuan',
   ];
 
   Widget _settingsBody(BuildContext context) {
     if (_settingsView == 1) {
-      return ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          for (var i = 0; i < _settingsTabs.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: _cardBg(context),
-                  borderRadius: BorderRadius.circular(_rCard),
-                  border: Border.all(color: _cardBorder(context)),
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: ListTile(
-                    key: ValueKey('settingsCategory-${_settingsTabs[i].$1}'),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCard)),
-                    leading: Icon(_settingsTabs[i].$2, color: _effectiveAccent),
-                    title: Text(
-                      _settingsTabs[i].$1,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text(
-                      _settingsSubtitles[i],
-                      style: TextStyle(fontSize: 11, color: _hint(context)),
-                    ),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => setState(() {
-                      _settingsTab = i;
-                      _settingsView = 2;
-                    }),
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = constraints.maxWidth >= 600 ? 3 : 2;
+          const spacing = 10.0;
+          final tileWidth =
+              (constraints.maxWidth - 32 - spacing * (columns - 1)) / columns;
+          return SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            child: Wrap(
+              spacing: spacing,
+              runSpacing: spacing,
+              children: [
+                for (var i = 0; i < _settingsTabs.length; i++)
+                  SizedBox(
+                    width: tileWidth,
+                    child: _settingsCategoryCard(context, i),
                   ),
-                ),
-              ),
+              ],
             ),
-        ],
+          );
+        },
       );
     }
     final section = switch (_settingsTab.clamp(0, _settingsTabs.length - 1)) {
-      0 => _moreSettings(context),
+      0 => _generalSettings(context),
       1 => _videoSettings(context),
       2 => _audioSettings(context),
-      3 => _outputSettings(context),
-      4 => _outputSettings(context),
+      3 => _streamSettings(context),
+      4 => _recordingSettings(context),
       5 => _overlaySettings(context),
       6 => _sceneSettings(context),
-      7 => _moreSettings(context),
-      8 => _moreSettings(context),
-      _ => _moreSettings(context),
+      7 => _appearanceSettings(context),
+      8 => _performanceSettings(context),
+      _ => _advancedSettings(context),
     };
     return ListView(
       padding: const EdgeInsets.all(16),
       children: section,
+    );
+  }
+
+  Widget _settingsCategoryCard(BuildContext context, int i) {
+    final accent = _effectiveAccent;
+    return Container(
+      decoration: BoxDecoration(
+        color: _cardBg(context),
+        borderRadius: BorderRadius.circular(_rCard),
+        border: Border.all(color: _cardBorder(context)),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: ValueKey('settingsCategory-${_settingsTabs[i].$1}'),
+          borderRadius: BorderRadius.circular(_rCard),
+          onTap: () => setState(() {
+            _settingsTab = i;
+            _settingsView = 2;
+          }),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: accent.withAlpha(28),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Icon(_settingsTabs[i].$2, size: 18, color: accent),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  _settingsTabs[i].$1,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.2),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  _settingsSubtitles[i],
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 10.5, height: 1.3, color: _hint(context)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -3020,55 +3049,6 @@ class _StudioScreenState extends State<StudioScreen> {
             }),
           ),
           const SizedBox(height: 8),
-          // Smart Performance Mode selector (choice chips - avoids dropdown overflow in narrow constraints)
-          // Taps update _smartMode and auto-apply via _applySmartMode
-          Text('Mode Performa', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                ChoiceChip(
-                  label: const Text('Seimbang', style: TextStyle(fontSize: 11)),
-                  selected: _smartMode == 'balanced',
-                  visualDensity: VisualDensity.compact,
-                  onSelected: (selected) {
-                    if (selected) {
-                      setState(() => _smartMode = 'balanced');
-                      _applySmartMode('balanced');
-                      _saveSettings();
-                    }
-                  },
-                ),
-                ChoiceChip(
-                  label: const Text('Performa Maksimal', style: TextStyle(fontSize: 11)),
-                  selected: _smartMode == 'performance',
-                  visualDensity: VisualDensity.compact,
-                  onSelected: (selected) {
-                    if (selected) {
-                      setState(() => _smartMode = 'performance');
-                      _applySmartMode('performance');
-                      _saveSettings();
-                    }
-                  },
-                ),
-                ChoiceChip(
-                  label: const Text('Hemat Baterai', style: TextStyle(fontSize: 11)),
-                  selected: _smartMode == 'saver',
-                  visualDensity: VisualDensity.compact,
-                  onSelected: (selected) {
-                    if (selected) {
-                      setState(() => _smartMode = 'saver');
-                      _applySmartMode('saver');
-                      _saveSettings();
-                    }
-                  },
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
           // HUD Settings card
           _SettingsCard(
             children: [
@@ -3210,7 +3190,7 @@ class _StudioScreenState extends State<StudioScreen> {
     ];
   }
 
-  List<Widget> _outputSettings(BuildContext context) {
+  List<Widget> _streamSettings(BuildContext context) {
     return [
       const _SectionHeader(title: 'Output', icon: Icons.output_rounded),
       const SizedBox(height: 8),
@@ -3241,7 +3221,43 @@ class _StudioScreenState extends State<StudioScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 12),
+          const Divider(),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Bitrate Adaptif', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            subtitle: Text(
+              'Turunkan bitrate otomatis saat koneksi tidak stabil, naik lagi setelah 30 detik stabil',
+              style: TextStyle(fontSize: 11, color: _hint(context)),
+            ),
+            value: _adaptiveBitrate,
+            onChanged: (v) {
+              setState(() => _adaptiveBitrate = v);
+              OpenObsStream.setAdaptiveBitrate(v);
+              _saveSettings();
+            },
+          ),
+          const Divider(),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Auto-Reconnect', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            subtitle: Text('Otomatis coba sambung ulang 3x jika terputus', style: TextStyle(fontSize: 11, color: _hint(context))),
+            value: _reconnect,
+            onChanged: (v) => setState(() {
+              _reconnect = v;
+              _saveSettings();
+            }),
+          ),
+        ],
+      ),
+    ];
+  }
+
+  List<Widget> _recordingSettings(BuildContext context) {
+    return [
+      const _SectionHeader(title: 'Rekaman', icon: Icons.insert_drive_file_rounded),
+      const SizedBox(height: 8),
+      _SettingsCard(
+        children: [
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Simpan Rekaman ke File', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
@@ -3329,32 +3345,6 @@ class _StudioScreenState extends State<StudioScreen> {
               ),
             ),
           ],
-          const Divider(),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Bitrate Adaptif', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            subtitle: Text(
-              'Turunkan bitrate otomatis saat koneksi tidak stabil, naik lagi setelah 30 detik stabil',
-              style: TextStyle(fontSize: 11, color: _hint(context)),
-            ),
-            value: _adaptiveBitrate,
-            onChanged: (v) {
-              setState(() => _adaptiveBitrate = v);
-              OpenObsStream.setAdaptiveBitrate(v);
-              _saveSettings();
-            },
-          ),
-          const Divider(),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Auto-Reconnect', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            subtitle: Text('Otomatis coba sambung ulang 3x jika terputus', style: TextStyle(fontSize: 11, color: _hint(context))),
-            value: _reconnect,
-            onChanged: (v) => setState(() {
-              _reconnect = v;
-              _saveSettings();
-            }),
-          ),
         ],
       ),
     ];
@@ -3768,7 +3758,7 @@ class _StudioScreenState extends State<StudioScreen> {
     ];
   }
 
-  List<Widget> _moreSettings(BuildContext context) {
+  List<Widget> _generalSettings(BuildContext context) {
     return [
       const _SectionHeader(title: 'Hotkey', icon: Icons.keyboard_rounded),
       const SizedBox(height: 8),
@@ -3846,7 +3836,10 @@ class _StudioScreenState extends State<StudioScreen> {
           ),
         ],
       ),
-      const SizedBox(height: 20),
+    ];
+  }
+  List<Widget> _appearanceSettings(BuildContext context) {
+    return [
       const _SectionHeader(title: 'Aksesibilitas', icon: Icons.palette_rounded),
       const SizedBox(height: 8),
       _SettingsCard(
@@ -3921,6 +3914,65 @@ class _StudioScreenState extends State<StudioScreen> {
           ),
         ],
       ),
+    ];
+  }
+
+  List<Widget> _performanceSettings(BuildContext context) {
+    return [
+      const _SectionHeader(title: 'Performa', icon: Icons.speed_rounded),
+      const SizedBox(height: 8),
+      _SettingsCard(
+        children: [
+          // Smart Performance Mode selector (choice chips - avoids dropdown overflow in narrow constraints)
+          // Taps update _smartMode and auto-apply via _applySmartMode
+          Text('Mode Performa', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                ChoiceChip(
+                  label: const Text('Seimbang', style: TextStyle(fontSize: 11)),
+                  selected: _smartMode == 'balanced',
+                  visualDensity: VisualDensity.compact,
+                  onSelected: (selected) {
+                    if (selected) {
+                      setState(() => _smartMode = 'balanced');
+                      _applySmartMode('balanced');
+                      _saveSettings();
+                    }
+                  },
+                ),
+                ChoiceChip(
+                  label: const Text('Performa Maksimal', style: TextStyle(fontSize: 11)),
+                  selected: _smartMode == 'performance',
+                  visualDensity: VisualDensity.compact,
+                  onSelected: (selected) {
+                    if (selected) {
+                      setState(() => _smartMode = 'performance');
+                      _applySmartMode('performance');
+                      _saveSettings();
+                    }
+                  },
+                ),
+                ChoiceChip(
+                  label: const Text('Hemat Baterai', style: TextStyle(fontSize: 11)),
+                  selected: _smartMode == 'saver',
+                  visualDensity: VisualDensity.compact,
+                  onSelected: (selected) {
+                    if (selected) {
+                      setState(() => _smartMode = 'saver');
+                      _applySmartMode('saver');
+                      _saveSettings();
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
       const SizedBox(height: 20),
       const _SectionHeader(title: 'Lanjutan', icon: Icons.tune_rounded),
       const SizedBox(height: 8),
@@ -3953,7 +4005,11 @@ class _StudioScreenState extends State<StudioScreen> {
           ),
         ],
       ),
-      const SizedBox(height: 20),
+    ];
+  }
+
+  List<Widget> _advancedSettings(BuildContext context) {
+    return [
       const _SectionHeader(title: 'Tentang', icon: Icons.info_rounded),
       const SizedBox(height: 8),
       _SettingsCard(

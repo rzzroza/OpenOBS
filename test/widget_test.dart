@@ -101,8 +101,13 @@ void main() {
     expect(find.text('OVERLAY & FILTER'), findsOneWidget);
     await selectTab(tester, 'General');
     expect(find.text('HOTKEY'), findsOneWidget);
+    expect(find.text('UPDATE'), findsOneWidget);
+    await selectTab(tester, 'Appearance');
     expect(find.text('AKSESIBILITAS'), findsOneWidget);
+    await selectTab(tester, 'Performance');
+    expect(find.text('PERFORMA'), findsOneWidget);
     expect(find.text('LANJUTAN'), findsOneWidget);
+    await selectTab(tester, 'Advanced');
     expect(find.text('TENTANG'), findsOneWidget);
   });
 
@@ -824,7 +829,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Ganti tema ke Terang.
-    await selectTab(tester, 'General');
+    await selectTab(tester, 'Appearance');
     await tester.ensureVisible(find.text('Gelap'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Gelap'));
@@ -1066,7 +1071,7 @@ void main() {
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
 
-    await selectTab(tester, 'Streaming / RTMP');
+    await selectTab(tester, 'Recording');
     final field = find.byKey(const Key('filenamePatternField'));
     expect(field, findsOneWidget);
     String preview() => tester.widget<Text>(find.byKey(const Key('filenamePreview'))).data!;
@@ -1351,7 +1356,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
-    await selectTab(tester, 'Video Quality');
+    await selectTab(tester, 'Performance');
     expect(find.text('Mode Performa'), findsOneWidget);
     await tester.tap(find.text('Performa Maksimal'));
     await tester.pumpAndSettle();
