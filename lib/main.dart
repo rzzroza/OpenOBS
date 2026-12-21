@@ -11,13 +11,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'guide_screen.dart';
 import 'scene_store.dart';
+import 'theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Color(0xFF121212),
+    statusBarColor: kObsidianBackground,
     statusBarIconBrightness: Brightness.light,
-    systemNavigationBarColor: Color(0xFF121212),
+    systemNavigationBarColor: kObsidianBackground,
     systemNavigationBarIconBrightness: Brightness.light,
   ));
   runApp(const OpenObsApp());
@@ -111,7 +112,7 @@ class OpenObsAppState extends State<OpenObsApp> {
         'system' => ThemeMode.system,
         _ => ThemeMode.dark,
       };
-      _accentName = prefs.getString('accent') ?? 'Merah';
+      _accentName = prefs.getString('accent') ?? 'Biru';
       _colorBlind = prefs.getBool('colorBlind') ?? false;
       _textScale = prefs.getDouble('textScale') ?? 1.0;
     });
@@ -206,10 +207,10 @@ class OpenObsAppState extends State<OpenObsApp> {
         useMaterial3: true,
         brightness: Brightness.dark,
         colorSchemeSeed: accent,
-        scaffoldBackgroundColor: const Color(0xFF121212),
+        scaffoldBackgroundColor: kObsidianBackground,
         splashFactory: InkSparkle.splashFactory,
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF181818),
+          backgroundColor: kObsidianCard,
           elevation: 0,
           scrolledUnderElevation: 0,
           titleSpacing: 16,
@@ -222,7 +223,7 @@ class OpenObsAppState extends State<OpenObsApp> {
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: const Color(0xFF141414),
+          fillColor: kObsidianCard,
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           border: OutlineInputBorder(
@@ -231,7 +232,7 @@ class OpenObsAppState extends State<OpenObsApp> {
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(_rCtl),
-            borderSide: const BorderSide(color: Color(0xFF2E2E2E), width: 1),
+            borderSide: const BorderSide(color: kObsidianBorder, width: 1),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(_rCtl),
@@ -403,11 +404,11 @@ class _StudioScreenState extends State<StudioScreen> {
   }
 
   Color _cardBg(BuildContext context) => Theme.of(context).brightness == Brightness.dark
-      ? const Color(0xFF232323)
+      ? kObsidianCard
       : Colors.white;
 
   Color _cardBorder(BuildContext context) => Theme.of(context).brightness == Brightness.dark
-      ? const Color(0xFF383838)
+      ? kObsidianBorder
       : const Color(0xFFCBD5E1);
 
   Color _hint(BuildContext context) => Theme.of(context).brightness == Brightness.dark
@@ -2089,7 +2090,7 @@ class _StudioScreenState extends State<StudioScreen> {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: Theme.of(context).brightness == Brightness.dark
-                  ? const [Color(0xFF181818), Color(0xFF0F0F0F)]
+                  ? const [kObsidianBackground, kObsidianSurface]
                   : const [Color(0xFFF1F5F9), Color(0xFFE2E8F0)],
             ),
           ),
@@ -2305,7 +2306,7 @@ class _StudioScreenState extends State<StudioScreen> {
         alignment: align,
         child: Card(
           elevation: 4,
-          color: const Color(0xFF181818).withAlpha((255 * _hudTransparency / 100).round()),
+          color: kObsidianCard.withAlpha((255 * _hudTransparency / 100).round()),
           child: Padding(
             padding: const EdgeInsets.all(8.0),
             child: Row(
@@ -2573,7 +2574,7 @@ class _StudioScreenState extends State<StudioScreen> {
             width: 52,
             padding: const EdgeInsets.symmetric(vertical: 3),
             decoration: BoxDecoration(
-              color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF141414) : const Color(0xFFF1F5F9),
+              color: Theme.of(context).brightness == Brightness.dark ? kObsidianCard : const Color(0xFFF1F5F9),
               borderRadius: BorderRadius.circular(6),
               border: Border.all(color: _cardBorder(context)),
             ),
@@ -3482,7 +3483,7 @@ class _StudioScreenState extends State<StudioScreen> {
               const SizedBox(width: 8),
               FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF2A2A2A),
+                  backgroundColor: kObsidianBorder,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 ),
@@ -4082,7 +4083,7 @@ class _VuMeterState extends State<_VuMeter> {
                   child: LinearProgressIndicator(
                     value: fill,
                     minHeight: 8,
-                    backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF2A2A2A) : const Color(0xFFE2E8F0),
+                    backgroundColor: Theme.of(context).brightness == Brightness.dark ? kObsidianBorder : const Color(0xFFE2E8F0),
                     valueColor: AlwaysStoppedAnimation(_color),
                   ),
                 ),
