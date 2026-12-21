@@ -1873,7 +1873,7 @@ class _StudioScreenState extends State<StudioScreen> {
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             itemCount: list.length,
-            separatorBuilder: (_, __) => const Divider(),
+            separatorBuilder: (_, __) => const Divider(indent: 72),
             itemBuilder: (_, i) {
               final r = list[i];
               final path = r['path'] as String? ?? '';
@@ -1883,7 +1883,15 @@ class _StudioScreenState extends State<StudioScreen> {
               );
               return ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.movie_rounded, color: _effectiveAccent),
+                leading: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: _effectiveAccent.withAlpha(28),
+                    borderRadius: BorderRadius.circular(_rCtl),
+                  ),
+                  child: Icon(Icons.play_arrow_rounded, size: 24, color: _effectiveAccent),
+                ),
                 title: Text(
                   r['name'] as String? ?? path,
                   maxLines: 1,
