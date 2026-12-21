@@ -1,0 +1,65 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openobs_mobile/studio_logic.dart';
+
+void main() {
+  group('streamTarget', () {
+    test('keeps a trimmed URL with a host', () {
+      expect(
+        streamTarget('  rtmp://live.twitch.tv/app/key  '),
+        'rtmp://live.twitch.tv/app/key',
+      );
+    });
+
+    test('rejects a URL without a host', () {
+      expect(streamTarget('rtmp://'), '');
+    });
+
+    test('rejects text that is not a URL', () {
+      expect(streamTarget('bukan url'), '');
+    });
+  });
+
+  group('streamUrlError', () {
+    test('accepts an empty URL (record only)', () {
+      expect(streamUrlError(''), isNull);
+    });
+
+    test('accepts supported schemes case-insensitively', () {
+      expect(streamUrlError('rtmp://host/app'), isNull);
+      expect(streamUrlError('RTMPS://host/app'), isNull);
+      expect(streamUrlError('srt://host:9000'), isNull);
+    });
+
+    test('rejects an unsupported scheme', () {
+      expect(
+        streamUrlError('http://host/app'),
+        'Skema tidak didukung. Pakai RTMP, RTMPS, SRT, RTSP, atau UDP.',
+      );
+    });
+  });
+
+  group('recordingBaseName', () {
+    final time = DateTime(2026, 12, 21, 15, 4, 6);
+
+    test('expands OBS date tokens with zero padding', () {
+      expect(
+        recordingBaseName('openobs_%CCYY-%MM-%DD_%HH-%mm-%ss', time),
+        'openobs_2026-12-21_15-04-06',
+      );
+    });
+
+    test('drops a typed recording extension', () {
+      expect(recordingBaseName('clip.mp4', time), 'clip');
+      expect(recordingBaseName('clip.WEBM', time), 'clip');
+    });
+
+    test('replaces forbidden path characters', () {
+      expect(recordingBaseName(r'a/b:c*?"<>|', time), 'a_b_c______');
+    });
+
+    test('falls back to openobs when nothing is left', () {
+      expect(recordingBaseName('', time), 'openobs');
+      expect(recordingBaseName('...', time), 'openobs');
+    });
+  });
+}

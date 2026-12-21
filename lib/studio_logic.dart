@@ -1,0 +1,52 @@
+/// Pure studio logic kept out of the widget tree so it can be unit-tested.
+
+/// Streaming URL schemes accepted by the native encoder.
+const streamSchemes = ['rtmp://', 'rtmps://', 'srt://', 'rtsp://', 'udp://'];
+
+/// Recording containers offered by the native plugin.
+const recordingExtensions = ['.mp4', '.webm', '.flv', '.ts'];
+
+/// Returns [raw] trimmed when it parses with a host, else an empty string.
+String streamTarget(String raw) {
+  final url = raw.trim();
+  final uri = Uri.tryParse(url);
+  return (uri != null && uri.host.isNotEmpty) ? url : '';
+}
+
+/// Returns a user-facing message when [url] has an unsupported scheme.
+///
+/// An empty URL is fine: it means local recording only.
+String? streamUrlError(String url) {
+  if (url.isEmpty) return null;
+  final lower = url.toLowerCase();
+  if (!streamSchemes.any(lower.startsWith)) {
+    return 'Skema tidak didukung. Pakai RTMP, RTMPS, SRT, RTSP, atau UDP.';
+  }
+  return null;
+}
+
+/// Expands the OBS filename tokens in [pattern] and removes forbidden path
+/// characters. A typed recording extension is dropped: the format selector
+/// owns it.
+String recordingBaseName(String pattern, DateTime time) {
+  var name = pattern
+      .replaceAll('%CCYY', time.year.toString().padLeft(4, '0'))
+      .replaceAll('%MM', time.month.toString().padLeft(2, '0'))
+      .replaceAll('%DD', time.day.toString().padLeft(2, '0'))
+      .replaceAll('%HH', time.hour.toString().padLeft(2, '0'))
+      .replaceAll('%mm', time.minute.toString().padLeft(2, '0'))
+      .replaceAll('%ss', time.second.toString().padLeft(2, '0'));
+  final lower = name.toLowerCase();
+  for (final ext in recordingExtensions) {
+    if (lower.endsWith(ext)) {
+      name = name.substring(0, name.length - ext.length);
+      break;
+    }
+  }
+  name = name
+      .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F]'), '_')
+      .trim()
+      .replaceAll(RegExp(r'^\.+|\.+$'), '')
+      .trim();
+  return name.isEmpty ? 'openobs' : name;
+}

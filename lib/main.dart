@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'guide_screen.dart';
 import 'scene_store.dart';
+import 'studio_logic.dart';
 import 'theme.dart';
 
 void main() {
@@ -443,7 +444,7 @@ class _StudioScreenState extends State<StudioScreen> {
       setState(() {
         if (status.startsWith('record:')) {
           final msg = status.substring(7).trim();
-          if (_recordingExts.any(msg.toLowerCase().endsWith)) {
+          if (recordingExtensions.any(msg.toLowerCase().endsWith)) {
             _recordPath = msg;
             _stats = 'Rekaman tersimpan';
           } else {
@@ -1024,11 +1025,7 @@ class _StudioScreenState extends State<StudioScreen> {
     super.dispose();
   }
 
-  String get _target {
-    final raw = _url.text.trim();
-    final uri = Uri.tryParse(raw);
-    return (uri != null && uri.host.isNotEmpty) ? raw : '';
-  }
+  String get _target => streamTarget(_url.text);
 
   static const _presets = {
     'YouTube': 'rtmp://a.rtmp.youtube.com/live2/',
@@ -1082,10 +1079,6 @@ class _StudioScreenState extends State<StudioScreen> {
     return _hint(context);
   }
 
-  static const _schemes = ['rtmp://', 'rtmps://', 'srt://', 'rtsp://', 'udp://'];
-
-  /// Recording containers offered by the native plugin.
-  static const _recordingExts = ['.mp4', '.webm', '.flv', '.ts'];
   static const _formatLabels = <String, String>{
     'mp4': 'MP4',
     'webm': 'WebM',
@@ -1094,34 +1087,9 @@ class _StudioScreenState extends State<StudioScreen> {
   };
   static const _defaultFilenamePattern = 'openobs_%CCYY-%MM-%DD_%HH-%mm-%ss';
 
-  /// Expands the OBS filename tokens and removes forbidden path characters.
-  /// A typed recording extension is dropped: the format selector owns it.
-  String _recordingBaseName(String pattern, DateTime time) {
-    var name = pattern
-        .replaceAll('%CCYY', time.year.toString().padLeft(4, '0'))
-        .replaceAll('%MM', time.month.toString().padLeft(2, '0'))
-        .replaceAll('%DD', time.day.toString().padLeft(2, '0'))
-        .replaceAll('%HH', time.hour.toString().padLeft(2, '0'))
-        .replaceAll('%mm', time.minute.toString().padLeft(2, '0'))
-        .replaceAll('%ss', time.second.toString().padLeft(2, '0'));
-    final lower = name.toLowerCase();
-    for (final ext in _recordingExts) {
-      if (lower.endsWith(ext)) {
-        name = name.substring(0, name.length - ext.length);
-        break;
-      }
-    }
-    name = name
-        .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F]'), '_')
-        .trim()
-        .replaceAll(RegExp(r'^\.+|\.+$'), '')
-        .trim();
-    return name.isEmpty ? 'openobs' : name;
-  }
-
   /// File name shown in the preview; the format selector supplies the extension.
   String _recordingFileName(String pattern, DateTime time) =>
-      '${_recordingBaseName(pattern, time)}.$_recordingFormat';
+      '${recordingBaseName(pattern, time)}.$_recordingFormat';
 
   /// Video effect filters offered by the native plugin, with Indonesian labels.
   static const _filterLabels = <String, String>{
@@ -1139,16 +1107,6 @@ class _StudioScreenState extends State<StudioScreen> {
     'sharpness': 'Ketajaman',
   };
 
-  /// Returns a user-facing message when the URL is invalid, else null.
-  String? _urlError(String url) {
-    if (url.isEmpty) return null;
-    final lower = url.toLowerCase();
-    if (!_schemes.any(lower.startsWith)) {
-      return 'Skema tidak didukung. Pakai RTMP, RTMPS, SRT, RTSP, atau UDP.';
-    }
-    return null;
-  }
-
   Future<void> _start() async {
     if (_starting || _live) return;
     final wantLive = _captureMode != 'record';
@@ -1157,7 +1115,7 @@ class _StudioScreenState extends State<StudioScreen> {
       setState(() => _status = 'Mode Live butuh URL RTMP yang valid');
       return;
     }
-    final urlError = _urlError(url);
+    final urlError = streamUrlError(url);
     if (urlError != null) {
       setState(() => _status = 'error: $urlError');
       return;
@@ -1296,7 +1254,7 @@ class _StudioScreenState extends State<StudioScreen> {
         try {
           await OpenObsStream.renameRecording(
             recordPath,
-            _recordingBaseName(_filenamePattern.text, _recordStartedAt ?? DateTime.now()),
+            recordingBaseName(_filenamePattern.text, _recordStartedAt ?? DateTime.now()),
           );
         } catch (_) {
           // Keep the native name when the rename is rejected.
