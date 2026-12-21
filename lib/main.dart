@@ -1516,7 +1516,7 @@ class _StudioScreenState extends State<StudioScreen> {
         filters: _videoFilters.toList(),
       );
 
-  Future<void> _saveScene() async {
+  Future<bool> _saveScene() async {
     var typed = 'Scene ${_scenes.length + 1}';
     final name = await showDialog<String>(
       context: context,
@@ -1540,7 +1540,7 @@ class _StudioScreenState extends State<StudioScreen> {
         ],
       ),
     );
-    if (name == null || name.isEmpty || !mounted) return;
+    if (name == null || name.isEmpty || !mounted) return false;
     // Menimpa scene lama tanpa konfirmasi berarti kehilangan konfigurasi.
     if (_scenes.any((s) => s.name == name)) {
       final replace = await showDialog<bool>(
@@ -1560,7 +1560,7 @@ class _StudioScreenState extends State<StudioScreen> {
           ],
         ),
       );
-      if (replace != true || !mounted) return;
+      if (replace != true || !mounted) return false;
     }
     final scene = _currentScene(name);
     setState(() {
@@ -1573,6 +1573,7 @@ class _StudioScreenState extends State<StudioScreen> {
       _activeScene = name;
     });
     _saveSettings();
+    return true;
   }
 
   Future<void> _applyScene(Scene scene) async {
@@ -2741,12 +2742,12 @@ class _StudioScreenState extends State<StudioScreen> {
     );
   }
 
-  static const _settingsTabs = [
+  static final _settingsTabs = [
     ('General', Icons.folder_rounded),
     ('Video Quality', Icons.videocam_rounded),
     ('Audio', Icons.mic_rounded),
     ('Streaming / RTMP', Icons.output_rounded),
-    ('Recording', Icons.file_rounded),
+    ('Recording', Icons.insert_drive_file_rounded),
     ('Video Filters', Icons.layers_rounded),
     ('Scene Management', Icons.folder_special_rounded),
     ('Appearance', Icons.palette_rounded),
@@ -2865,9 +2866,9 @@ class _StudioScreenState extends State<StudioScreen> {
           ListTile(
             title: const Text('Tambah Scene', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
             trailing: const Icon(Icons.add_rounded),
-            onPressed: () async {
-              final ok = await _saveScene();
-              if (ok && mounted) setState(() {});
+            onTap: () async {
+              await _saveScene();
+              if (mounted) setState(() {});
             },
           ),
         ],
