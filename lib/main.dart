@@ -2742,19 +2742,29 @@ class _StudioScreenState extends State<StudioScreen> {
   }
 
   static const _settingsTabs = [
-    ('Video', Icons.videocam_rounded),
-    ('Output', Icons.output_rounded),
+    ('General', Icons.folder_rounded),
+    ('Video Quality', Icons.videocam_rounded),
     ('Audio', Icons.mic_rounded),
-    ('Overlay', Icons.layers_rounded),
-    ('Lainnya', Icons.tune_rounded),
+    ('Streaming / RTMP', Icons.output_rounded),
+    ('Recording', Icons.file_rounded),
+    ('Video Filters', Icons.layers_rounded),
+    ('Scene Management', Icons.folder_special_rounded),
+    ('Appearance', Icons.palette_rounded),
+    ('Performance', Icons.settings_rounded),
+    ('Advanced', Icons.more_rounded),
   ];
 
   static const _settingsSubtitles = [
-    'Kamera, layar, resolusi, FPS, orientasi',
-    'Destinasi RTMP, format rekaman, bitrate, encoder',
-    'Mikrofon, bitrate audio, noise suppressor, VU meter',
-    'Teks overlay, filter video, watermark',
     'Hotkey, tema, aksesibilitas, update, tentang',
+    'Kamera, layar, resolusi, FPS, orientasi',
+    'Mikrofon, bitrate audio, noise suppressor, VU meter',
+    'Destinasi RTMP, format rekaman, bitrate, encoder',
+    'Simpan Rekaman ke File, Format Rekaman',
+    'Teks overlay, filter video, watermark',
+    'Daftar scene, apply, rename, delete',
+    'Tema, akcent, text scale, warna',
+    'Adaptive bitrate, reconnect, countdown',
+    'Fitur lanjutan lainnya',
   ];
 
   Widget _settingsBody(BuildContext context) {
@@ -2798,16 +2808,71 @@ class _StudioScreenState extends State<StudioScreen> {
       );
     }
     final section = switch (_settingsTab.clamp(0, _settingsTabs.length - 1)) {
-      1 => _outputSettings(context),
+      0 => _moreSettings(context),
+      1 => _videoSettings(context),
       2 => _audioSettings(context),
-      3 => _overlaySettings(context),
-      4 => _moreSettings(context),
-      _ => _videoSettings(context),
+      3 => _outputSettings(context),
+      4 => _outputSettings(context),
+      5 => _overlaySettings(context),
+      6 => _sceneSettings(context),
+      7 => _moreSettings(context),
+      8 => _moreSettings(context),
+      _ => _moreSettings(context),
     };
     return ListView(
       padding: const EdgeInsets.all(16),
       children: section,
     );
+  }
+
+  List<Widget> _sceneSettings(BuildContext context) {
+    return [
+      const _SectionHeader(title: 'Scene Management', icon: Icons.folder_special_rounded),
+      const SizedBox(height: 8),
+      _SettingsCard(
+        children: [
+          ..._scenes.map((scene) => ListTile(
+            title: Text(scene.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            trailing: IconButton(
+              icon: const Icon(Icons.delete_rounded, color: Colors.red),
+              onPressed: () async {
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (dialogContext) => AlertDialog(
+                    title: Text('Hapus scene "${scene.name}"?'),
+                    content: const Text('Tindakan ini tidak dapat dibatalkan.'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(false),
+                        child: const Text('Batal'),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(true),
+                        child: const Text('Hapus'),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirmed == true) {
+                  _deleteScene(scene);
+                  if (mounted) setState(() {});
+                }
+              },
+            ),
+            onTap: () => _applyScene(scene),
+          )),
+          const Divider(),
+          ListTile(
+            title: const Text('Tambah Scene', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            trailing: const Icon(Icons.add_rounded),
+            onPressed: () async {
+              final ok = await _saveScene();
+              if (ok && mounted) setState(() {});
+            },
+          ),
+        ],
+      ),
+    ];
   }
 
   List<Widget> _videoSettings(BuildContext context) {
