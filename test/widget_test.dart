@@ -593,7 +593,7 @@ void main() {
       'hotkeys': true,
       'countdownSeconds': 0,
       'scenes': Scene.encodeList([
-        Scene(name: 'Scene Hotkey', url: 'rtmp://contoh/live', volume: 42),
+        Scene(name: 'Scene Hotkey', volume: 42),
       ]),
     });
     final calls = <MethodCall>[];
@@ -728,7 +728,7 @@ void main() {
     SharedPreferences.setMockInitialValues({
       'hotkeys': true,
       'scenes': Scene.encodeList([
-        Scene(name: 'Scene Hotkey', url: 'rtmp://contoh/live'),
+        Scene(name: 'Scene Hotkey'),
       ]),
     });
     final calls = <MethodCall>[];
@@ -964,7 +964,6 @@ void main() {
 
     final styled = Scene(
       name: 'Baru',
-      url: 'rtmp://x',
       overlayTextSize: 40,
       overlayTextColor: 0xFF22C55E,
       overlayTextBgColor: 0x80000000,
@@ -1100,7 +1099,7 @@ void main() {
 
     SharedPreferences.setMockInitialValues({
       'scenes': Scene.encodeList([
-        Scene(name: 'Scene A', url: 'rtmp://contoh/live'),
+        Scene(name: 'Scene A'),
       ]),
     });
     final clipboard = <String>[];
@@ -1136,7 +1135,7 @@ void main() {
 
     SharedPreferences.setMockInitialValues({
       'scenes': Scene.encodeList([
-        Scene(name: 'Studio', url: 'rtmp://a/live'),
+        Scene(name: 'Studio'),
       ]),
     });
 
@@ -1150,8 +1149,8 @@ void main() {
     await tester.enterText(
       find.byKey(const Key('importScenesField')),
       Scene.encodeList([
-        Scene(name: 'Studio', url: 'rtmp://b/live'),
-        Scene(name: 'Wawancara', url: 'rtmp://c/live'),
+        Scene(name: 'Studio'),
+        Scene(name: 'Wawancara'),
       ]),
     );
     await tester.tap(find.text('Impor'));
@@ -1163,7 +1162,6 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final saved = Scene.decodeList(prefs.getString('scenes'));
     expect(saved.map((s) => s.name), containsAll(['Studio', 'Studio (2)', 'Wawancara']));
-    expect(saved.firstWhere((s) => s.name == 'Wawancara').url, 'rtmp://c/live');
   });
 
   testWidgets('impor JSON rusak menampilkan error tanpa mengubah scene', (tester) async {
@@ -1173,7 +1171,7 @@ void main() {
 
     SharedPreferences.setMockInitialValues({
       'scenes': Scene.encodeList([
-        Scene(name: 'Aman', url: 'rtmp://a/live'),
+        Scene(name: 'Aman'),
       ]),
     });
 

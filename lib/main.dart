@@ -36,6 +36,7 @@ String deviceTierFor(double ramGb, String soc) {
 
 /// Build number injected by CI (`--dart-define=APP_BUILD_NUMBER=...`).
 const int _appBuildNumber = int.fromEnvironment('APP_BUILD_NUMBER', defaultValue: 0);
+const String _appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '0.1.0');
 
 /// Manifest written by CI to the latest-apk release: {"build": N, "apk": url}.
 const String _updateManifestUrl =
@@ -349,8 +350,7 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _hudAlwaysOnTop = false;
   int _hudTransparency = 80; // 0-100 percent
   double _hudFontSize = 12.0;
-  int _droppedFrames = 0;
-  String _encoderType = 'AVC (H.264)'; // AVC (H.264), HEVC (H.265), AV1
+  String _encoderType = 'AVC (H.264)'; // AVC (H.264), HEVC (H.265)
   bool _gameBoosterDND = true;
   bool _autoSplitRecording = true;
   bool _internalAudio = false;
@@ -498,7 +498,10 @@ class _StudioScreenState extends State<StudioScreen> {
       _hevc = prefs.getBool('hevc') ?? _hevc;
       final savedFps = prefs.getInt('fps');
       if (savedFps != null && const {24, 30, 60}.contains(savedFps)) _videoFps = savedFps;
-      _encoderType = prefs.getString('encoderType') ?? _encoderType;
+      final savedEncoder = prefs.getString('encoderType');
+      _encoderType = savedEncoder == 'AVC (H.264)' || savedEncoder == 'HEVC (H.265)'
+          ? savedEncoder!
+          : (_hevc ? 'HEVC (H.265)' : 'AVC (H.264)');
       _gameBoosterDND = prefs.getBool('gameBoosterDND') ?? _gameBoosterDND;
       _autoSplitRecording = prefs.getBool('autoSplitRecording') ?? _autoSplitRecording;
       _internalAudio = prefs.getBool('internalAudio') ?? _internalAudio;
@@ -516,15 +519,29 @@ class _StudioScreenState extends State<StudioScreen> {
       if (savedFormat != null && _formatLabels.containsKey(savedFormat)) {
         _recordingFormat = savedFormat;
       }
-      _scenes = Scene.decodeList(prefs.getString('scenes'));
+      final rawScenes = prefs.getString('scenes');
+      _scenes = Scene.decodeList(rawScenes);
+      // Scene lama menyimpan URL stream (berisi kunci) di prefs biasa: buang.
+      if (rawScenes != null && rawScenes.contains('"url"')) {
+        prefs.setString('scenes', Scene.encodeList(_scenes));
+      }
       _smartMode = prefs.getString('smartMode') ?? _smartMode;
       _hudPosition = prefs.getString('hudPosition') ?? _hudPosition;
       _hudAlwaysOnTop = prefs.getBool('hudAlwaysOnTop') ?? _hudAlwaysOnTop;
       _hudTransparency = prefs.getInt('hudTransparency') ?? _hudTransparency;
       _hudFontSize = prefs.getDouble('hudFontSize') ?? _hudFontSize;
       final savedMode = prefs.getString('captureMode');
-      if (savedMode != null && const {'record', 'live', 'both'}.contains(savedMode)) _captureMode = savedMode;
-      _droppedFrames = (prefs.getInt('droppedFrames') ?? _droppedFrames).clamp(0, 1000);
+      if (savedMode != null && const {'record', 'live', 'both'}.contains(savedMode)) {
+        _captureMode = savedMode;
+      } else {
+        // Pengguna lama: tentukan mode dari toggle rekam dan URL yang ada.
+        _captureMode = _url.text.trim().isNotEmpty ? (_record ? 'both' : 'live') : 'record';
+      }
+      // Bersihkan AV1 dari pengaturan lama (belum didukung native).
+      if (_encoderType == 'AV1') {
+        _encoderType = 'HEVC (H.265)';
+        _hevc = true;
+      }
     });
     // Stream URL/key lives in Keystore-backed storage, not plaintext prefs.
     final storedUrl = await OpenObsStream.secureLoad('streamUrl');
@@ -597,7 +614,6 @@ class _StudioScreenState extends State<StudioScreen> {
     prefs.setInt('hudTransparency', _hudTransparency);
     prefs.setDouble('hudFontSize', _hudFontSize);
     prefs.setString('captureMode', _captureMode);
-    prefs.setInt('droppedFrames', _droppedFrames);
   }
 
   /// First-launch calibration: pick a safe profile from RAM + SoC.
@@ -1157,6 +1173,7 @@ class _StudioScreenState extends State<StudioScreen> {
       }
       _overlayText = _textOverlay.text.trim();
       _saveSettings();
+      final autoSplitMinutes = _autoSplitRecording ? (_prefs?.getInt('autoSplitMinutes') ?? 30) : 0;
       final ok = _screen
           ? await OpenObsStream.startScreen(
               url,
@@ -1171,6 +1188,8 @@ class _StudioScreenState extends State<StudioScreen> {
               noiseSuppressor: _noiseSuppressor,
               echoCanceler: _echoCanceler,
               fps: _videoFps,
+              autoSplitMinutes: autoSplitMinutes,
+              gameBoosterDnd: _gameBoosterDND,
             )
           : await OpenObsStream.start(
               url,
@@ -1185,6 +1204,8 @@ class _StudioScreenState extends State<StudioScreen> {
               noiseSuppressor: _noiseSuppressor,
               echoCanceler: _echoCanceler,
               fps: _videoFps,
+              autoSplitMinutes: autoSplitMinutes,
+              gameBoosterDnd: _gameBoosterDND,
             );
       if (ok && mounted && token == _startToken) {
         _recordStartedAt = DateTime.now();
@@ -1445,7 +1466,6 @@ class _StudioScreenState extends State<StudioScreen> {
 
   Scene _currentScene(String name) => Scene(
         name: name,
-        url: _url.text.trim(),
         overlayText: _textOverlay.text.trim(),
         overlayScale: _overlayScale,
         overlayPosition: _corner,
@@ -1527,7 +1547,6 @@ class _StudioScreenState extends State<StudioScreen> {
     HapticFeedback.selectionClick();
     final previousFilters = _videoFilters.toList();
     setState(() {
-      _url.text = scene.url;
       _textOverlay.text = scene.overlayText;
       _overlayText = scene.overlayText;
       _overlayScale = scene.overlayScale;
@@ -1543,6 +1562,12 @@ class _StudioScreenState extends State<StudioScreen> {
       _muted = scene.mute;
       _bitrateKbps = scene.bitrateKbps;
       _record = scene.record;
+      // Sinkronkan mode dengan setelan rekam scene (sumber kebenaran lama).
+      if (_record) {
+        _captureMode = _url.text.trim().isNotEmpty ? 'both' : 'record';
+      } else {
+        _captureMode = _url.text.trim().isNotEmpty ? 'live' : 'record';
+      }
       _lockLandscape = scene.landscape;
       _activeScene = scene.name;
     });
@@ -2279,13 +2304,13 @@ class _StudioScreenState extends State<StudioScreen> {
               children: [
                 const Icon(Icons.circle, size: 12, color: Colors.green),
                 const SizedBox(width: 4),
-                Text('$_videoFps fps',
+                Text('$_fps fps',
                     style: TextStyle(fontSize: _hudFontSize, color: Colors.green)),
                 const SizedBox(width: 6),
-                Text('$_droppedFrames dropped',
+                Text('$_dropped dropped',
                     style: TextStyle(fontSize: _hudFontSize, color: Colors.white70)),
                 const SizedBox(width: 6),
-                Text('$_bitrateKbps kbps',
+                Text('${_actualBitrateKbps > 0 ? _actualBitrateKbps : _bitrateKbps} kbps',
                     style: TextStyle(fontSize: _hudFontSize, color: Colors.amber)),
               ],
             ),
@@ -2776,7 +2801,6 @@ class _StudioScreenState extends State<StudioScreen> {
                 items: const [
                   DropdownMenuItem(value: 'AVC (H.264)', child: Text('AVC (H.264)', style: TextStyle(fontSize: 13))),
                   DropdownMenuItem(value: 'HEVC (H.265)', child: Text('HEVC (H.265)', style: TextStyle(fontSize: 13))),
-                  DropdownMenuItem(value: 'AV1', child: Text('AV1', style: TextStyle(fontSize: 13))),
                 ],
                 onChanged: _live
                     ? null
@@ -2784,7 +2808,7 @@ class _StudioScreenState extends State<StudioScreen> {
                         if (v == null) return;
                         setState(() {
                           _encoderType = v;
-                          // ponytail: native hanya punya flag hevc; AV1 ikut jalur HEVC sampai encoder AV1 native ditambahkan
+                          // Native hanya punya flag hevc; AV1 belum didukung.
                           _hevc = v != 'AVC (H.264)';
                         });
                         _saveSettings();
@@ -3667,7 +3691,7 @@ class _StudioScreenState extends State<StudioScreen> {
             contentPadding: EdgeInsets.zero,
             title: const Text('Cek Update Otomatis', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
             subtitle: Text(
-              'Versi terpasang: build $_appBuildNumber',
+              'Versi terpasang: v$_appVersion (build $_appBuildNumber)',
               style: TextStyle(fontSize: 11, color: _hint(context)),
             ),
             value: _autoUpdateCheck,
@@ -3822,7 +3846,7 @@ class _StudioScreenState extends State<StudioScreen> {
       _SettingsCard(
         children: [
           Text(
-            'OpenOBS Mobile v0.1.0\nStudio Live Streaming & Rekaman Seluler mirip OBS Studio.',
+            'OpenOBS Mobile v$_appVersion\nStudio Live Streaming & Rekaman Seluler mirip OBS Studio.',
             style: TextStyle(fontSize: 13, color: _hint(context)),
           ),
           const SizedBox(height: 8),

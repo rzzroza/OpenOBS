@@ -147,8 +147,28 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private var currentRecordPath = ""
     private var recordingPaused = false
     private var recordFormat = "mp4"
+    private var autoSplitMinutes = 0
+    private var gameBoosterDnd = false
+    private var previousInterruptionFilter: Int? = null
     private var rmsLevel = 0.0f
     private var lastLevelAt = 0L
+    private val splitRunnable = object : Runnable {
+        override fun run() {
+            val minutes = autoSplitMinutes
+            if (minutes <= 0 || !isStreaming) return
+            val s = stream ?: return
+            if (s.isRecording) {
+                try {
+                    s.stopRecord()
+                    appContext?.let { startRecording(s, it) }
+                    notify("autosplit: rotated")
+                } catch (e: Exception) {
+                    notify("autosplit failed: ${e.message}")
+                }
+            }
+            statsHandler.postDelayed(this, minutes * 60_000L)
+        }
+    }
 
     private val recordListener = object : RecordController.Listener {
         override fun onStatusChange(status: RecordController.Status) = notify("record: $status")
@@ -362,7 +382,11 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         statsHandler.postDelayed({
             if (isStreaming) {
                 try {
-                    stream?.startStream(lastUrl)
+                    val retried = stream?.getStreamClient()?.reTry(2000L, reason) == true
+                    if (!retried) {
+                        stream?.stopStream()
+                        stream?.startStream(lastUrl)
+                    }
                 } catch (e: Exception) {
                     notify("reconnect failed: ${e.message}")
                 }
@@ -383,6 +407,8 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 useHevc = call.argument<Boolean>("hevc") ?: false
                 videoFps = (call.argument<Int>("fps") ?: 30).coerceIn(15, 60)
                 internalAudio = call.argument<Boolean>("internalAudio") ?: false
+                autoSplitMinutes = call.argument<Int>("autoSplitMinutes") ?: 0
+                gameBoosterDnd = call.argument<Boolean>("gameBoosterDnd") ?: false
                 val retries = call.argument<Int>("retries") ?: 3
                 start(call.argument<String>("url").orEmpty(), retries, result)
             }
@@ -397,6 +423,8 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 useHevc = call.argument<Boolean>("hevc") ?: false
                 videoFps = (call.argument<Int>("fps") ?: 30).coerceIn(15, 60)
                 internalAudio = call.argument<Boolean>("internalAudio") ?: false
+                autoSplitMinutes = call.argument<Int>("autoSplitMinutes") ?: 0
+                gameBoosterDnd = call.argument<Boolean>("gameBoosterDnd") ?: false
                 val retries = call.argument<Int>("retries") ?: 3
                 startScreen(call.argument<String>("url").orEmpty(), retries, result)
             }
@@ -710,6 +738,8 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 } catch (_: Exception) {
                     // Foreground service opsional: streaming tetap jalan tanpanya.
                 }
+                enableDnd()
+                scheduleAutoSplit()
             }
             result.success(true)
         } catch (e: Exception) {
@@ -840,6 +870,8 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             startStats()
             keepScreenOn(true)
             if (recordRequested) startRecording(s, ctx)
+            enableDnd()
+            scheduleAutoSplit()
             result.success(true)
         } catch (e: Exception) {
             result.error("START_FAILED", e.message, null)
@@ -1289,6 +1321,43 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         appContext?.stopService(Intent(appContext, ScreenCaptureService::class.java))
     }
 
+    private fun enableDnd() {
+        if (!gameBoosterDnd) return
+        val ctx = appContext ?: return
+        try {
+            val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && nm.isNotificationPolicyAccessGranted) {
+                previousInterruptionFilter = nm.currentInterruptionFilter
+                nm.setInterruptionFilter(android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+                notify("dnd: on")
+            }
+        } catch (e: Exception) {
+            notify("dnd failed: ${e.message}")
+        }
+    }
+
+    private fun restoreDnd() {
+        val prev = previousInterruptionFilter ?: return
+        val ctx = appContext ?: return
+        try {
+            val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && nm.isNotificationPolicyAccessGranted) {
+                nm.setInterruptionFilter(prev)
+            }
+        } catch (_: Exception) {
+        } finally {
+            previousInterruptionFilter = null
+        }
+    }
+
+    private fun scheduleAutoSplit() {
+        statsHandler.removeCallbacks(splitRunnable)
+        val minutes = autoSplitMinutes
+        if (minutes > 0 && isStreaming) {
+            statsHandler.postDelayed(splitRunnable, minutes * 60_000L)
+        }
+    }
+
     /**
      * Stops the stream, the recording and the foreground service.
      * Returns an error message, or null on success.
@@ -1298,6 +1367,8 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             isStreaming = false
             retriesLeft = 0
             stopStats()
+            statsHandler.removeCallbacks(splitRunnable)
+            restoreDnd()
             rmsLevel = 0f
             keepScreenOn(false)
             stream?.let {

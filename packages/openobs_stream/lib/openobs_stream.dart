@@ -52,6 +52,8 @@ class OpenObsStream {
     bool echoCanceler = true,
     int audioBitrate = 128 * 1024,
     int fps = 30,
+    int autoSplitMinutes = 0,
+    bool gameBoosterDnd = false,
   }) async {
     final ok = await _channel.invokeMethod<bool>('start', {
       'url': url,
@@ -66,6 +68,8 @@ class OpenObsStream {
       'echoCanceler': echoCanceler,
       'audioBitrate': audioBitrate,
       'fps': fps,
+      'autoSplitMinutes': autoSplitMinutes,
+      'gameBoosterDnd': gameBoosterDnd,
     });
     return ok ?? false;
   }
@@ -85,6 +89,8 @@ class OpenObsStream {
     bool echoCanceler = true,
     int audioBitrate = 128 * 1024,
     int fps = 30,
+    int autoSplitMinutes = 0,
+    bool gameBoosterDnd = false,
   }) async {
     final ok = await _channel.invokeMethod<bool>('startScreen', {
       'url': url,
@@ -99,6 +105,8 @@ class OpenObsStream {
       'echoCanceler': echoCanceler,
       'audioBitrate': audioBitrate,
       'fps': fps,
+      'autoSplitMinutes': autoSplitMinutes,
+      'gameBoosterDnd': gameBoosterDnd,
     });
     return ok ?? false;
   }

@@ -52,10 +52,21 @@ class ScreenCaptureService : Service() {
             .setOngoing(true)
             .build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // Android 11+ membisukan mic saat berbagi layar kecuali service
+            // dideklarasikan dengan tipe microphone. Tipe itu hanya valid bila
+            // izin RECORD_AUDIO sudah diberikan saat startForeground.
+            val micType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            } else {
+                0
+            }
             startForeground(
                 NOTIFICATION_ID,
                 notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or micType,
             )
         } else {
             startForeground(NOTIFICATION_ID, notification)

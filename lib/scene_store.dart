@@ -5,7 +5,6 @@ import 'dart:convert';
 class Scene {
   Scene({
     required this.name,
-    required this.url,
     this.overlayText = '',
     this.overlayScale = 18,
     this.overlayPosition = 'topRight',
@@ -26,7 +25,6 @@ class Scene {
 
   /// Mutable so a rename updates the scene in place.
   String name;
-  final String url;
   final String overlayText;
   final int overlayScale;
   final String overlayPosition;
@@ -46,7 +44,6 @@ class Scene {
 
   Map<String, Object?> toJson() => {
         'name': name,
-        'url': url,
         'overlayText': overlayText,
         'overlayScale': overlayScale,
         'overlayPosition': overlayPosition,
@@ -69,7 +66,6 @@ class Scene {
 
   factory Scene.fromJson(Map<String, Object?> json) => Scene(
         name: json['name'] as String? ?? 'Scene',
-        url: json['url'] as String? ?? '',
         overlayText: json['overlayText'] as String? ?? '',
         overlayScale: ((json['overlayScale'] as num?)?.toInt() ?? 18).clamp(5, 50).toInt(),
         overlayPosition: _corners.contains(json['overlayPosition'])
