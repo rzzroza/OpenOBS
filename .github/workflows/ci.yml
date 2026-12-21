@@ -23,6 +23,10 @@ jobs:
       # Flutter yang terpasang; kode native kita ada di packages/openobs_stream.
       - name: Generate Android host project
         run: flutter create --org com.openobs --project-name openobs_mobile --platforms=android .
+      # flutter create menulis analysis_options.yaml dengan include
+      # flutter_lints yang bukan dependency repo; kembalikan milik repo.
+      - name: Restore analysis options
+        run: git checkout -- analysis_options.yaml
       - name: Set app label
         run: sed -i 's/android:label="[^"]*"/android:label="OpenOBS"/' android/app/src/main/AndroidManifest.xml
       - run: flutter pub get

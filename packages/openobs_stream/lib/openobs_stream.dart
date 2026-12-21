@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// Video quality presets: index 0 = 480p, 1 = 720p, 2 = 1080p.

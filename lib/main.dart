@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:ui' show FontFeature;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -399,12 +398,6 @@ class _StudioScreenState extends State<StudioScreen> {
     if (widget.colorBlind) return dark ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8);
     return dark ? const Color(0xFF4ADE80) : const Color(0xFF15803D);
   }
-
-  /// Solid fill behind white text (badge, primary CTA): AA in both themes.
-  Color get _solidRed => widget.colorBlind ? const Color(0xFFC2410C) : const Color(0xFFB91C1C);
-
-  Color _warnColor(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? Colors.amber : const Color(0xFFB45309);
 
   Color _cardBg(BuildContext context) => Theme.of(context).brightness == Brightness.dark
       ? const Color(0xFF232323)
@@ -2247,6 +2240,7 @@ class _StudioScreenState extends State<StudioScreen> {
   }
 
   /// Telemetry HUD visible only when live; shows encoder FPS, dropped frames, bitrate, connection health.
+  // ignore: unused_element
   Widget _telemetryHUD(BuildContext context) {
     if (!_live) return const SizedBox.shrink();
     // Map position string to alignment
