@@ -1260,6 +1260,28 @@ class _StudioScreenState extends State<StudioScreen> {
     }
   }
 
+  /// Konfirmasi sebelum mengeksekusi stop dari tombol (hotkey tetap langsung).
+  Future<void> _confirmStop() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hentikan siaraman?'),
+        content: const Text('Siaran dan rekaman akan berhenti.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Hentikan'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) _stop();
+  }
+
   Future<void> _stop({String? reason}) async {
     if (_stopping) return;
     HapticFeedback.heavyImpact();
@@ -2063,6 +2085,8 @@ class _StudioScreenState extends State<StudioScreen> {
           ],
         ),
         actions: [
+          _connectionIndicator(),
+          const SizedBox(width: 10),
           IconButton(
             tooltip: 'Cek Update',
             icon: _checkingUpdate
@@ -2477,6 +2501,19 @@ class _StudioScreenState extends State<StudioScreen> {
     );
   }
 
+  /// Titik koneksi di top bar: hijau saat terhubung, merah saat tidak.
+  Widget _connectionIndicator() {
+    final connected = _status == 'connected';
+    return Container(
+      width: 10,
+      height: 10,
+      decoration: BoxDecoration(
+        color: connected ? _effectiveOkGreen : _effectiveLiveRed.withAlpha(160),
+        shape: BoxShape.circle,
+      ),
+    );
+  }
+
   Widget _actionBar() {
     final running = _live || _starting;
     return AnimatedSwitcher(
@@ -2488,7 +2525,7 @@ class _StudioScreenState extends State<StudioScreen> {
                 Expanded(
                   flex: 2,
                   child: FilledButton.icon(
-                    onPressed: _stop,
+                    onPressed: _starting && !_live ? _stop : _confirmStop,
                     icon: const Icon(Icons.stop_rounded, size: 20),
                     label: Text(_starting && !_live ? 'Batal' : 'Stop'),
                     style: FilledButton.styleFrom(
@@ -3932,8 +3969,8 @@ class _SettingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = isDark ? const Color(0xFF1E1E1E) : Colors.white;
-    final cardBorder = isDark ? const Color(0xFF2D2D2D) : const Color(0xFFCBD5E1);
+    final cardBg = isDark ? kObsidianCard : Colors.white;
+    final cardBorder = isDark ? kObsidianBorder : const Color(0xFFCBD5E1);
 
     return Container(
       decoration: BoxDecoration(
