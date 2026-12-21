@@ -2,6 +2,6 @@
 # CI restores this file after `flutter create` regenerates it.
 analyzer:
   errors:
-    # Flutter 3.50 deprecates package:flutter/material.dart in favour of
+    # Flutter 3.51 deprecates package:flutter/material.dart in favour of
     # material_ui. Migration is tracked separately; silence until then.
     deprecated_member_use: ignore
