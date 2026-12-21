@@ -957,18 +957,25 @@ class _StudioScreenState extends State<StudioScreen> {
               runSpacing: 4,
               children: [
                 for (final c in _overlayPalette)
-                  GestureDetector(
-                    key: Key('$keyPrefix-${c.toARGB32()}'),
+                  Semantics(
+                    button: true,
+                    selected: c.toARGB32() == selectedArgb,
+                    label: 'Warna #${c.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}',
                     onTap: () => onPick(c),
-                    child: Container(
-                      width: 22,
-                      height: 22,
-                      decoration: BoxDecoration(
-                        color: c,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: c.toARGB32() == selectedArgb ? _effectiveAccent : _cardBorder(context),
-                          width: c.toARGB32() == selectedArgb ? 2.5 : 1,
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      key: Key('$keyPrefix-${c.toARGB32()}'),
+                      onTap: () => onPick(c),
+                      child: Container(
+                        width: 22,
+                        height: 22,
+                        decoration: BoxDecoration(
+                          color: c,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: c.toARGB32() == selectedArgb ? _effectiveAccent : _cardBorder(context),
+                            width: c.toARGB32() == selectedArgb ? 2.5 : 1,
+                          ),
                         ),
                       ),
                     ),
