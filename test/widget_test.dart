@@ -70,6 +70,7 @@ void main() {
     expect(find.text('Rekam Layar (Screen Capture)'), findsOneWidget);
     await selectTab(tester, 'Streaming / RTMP');
     expect(find.byType(TextField), findsWidgets);
+    await selectTab(tester, 'Recording');
     expect(find.text('Simpan Rekaman ke File'), findsOneWidget);
     expect(find.text('Format Rekaman'), findsOneWidget);
     // Video filter card is present even before a stream, with controls off.
