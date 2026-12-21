@@ -341,6 +341,9 @@ class _StudioScreenState extends State<StudioScreen> {
   String _smartMode = 'balanced'; // balanced, performance, saver
   int _videoFps = 30;
 
+  /// What the main button does: record only, stream only, or stream while recording.
+  String _captureMode = 'record'; // record | live | both
+
   // Telemetry HUD state
   String _hudPosition = 'top-right'; // top-left, top-right, bottom-left, bottom-right
   bool _hudAlwaysOnTop = false;
@@ -519,6 +522,8 @@ class _StudioScreenState extends State<StudioScreen> {
       _hudAlwaysOnTop = prefs.getBool('hudAlwaysOnTop') ?? _hudAlwaysOnTop;
       _hudTransparency = prefs.getInt('hudTransparency') ?? _hudTransparency;
       _hudFontSize = prefs.getDouble('hudFontSize') ?? _hudFontSize;
+      final savedMode = prefs.getString('captureMode');
+      if (savedMode != null && const {'record', 'live', 'both'}.contains(savedMode)) _captureMode = savedMode;
       _droppedFrames = (prefs.getInt('droppedFrames') ?? _droppedFrames).clamp(0, 1000);
     });
     // Stream URL/key lives in Keystore-backed storage, not plaintext prefs.
@@ -591,6 +596,7 @@ class _StudioScreenState extends State<StudioScreen> {
     prefs.setBool('hudAlwaysOnTop', _hudAlwaysOnTop);
     prefs.setInt('hudTransparency', _hudTransparency);
     prefs.setDouble('hudFontSize', _hudFontSize);
+    prefs.setString('captureMode', _captureMode);
     prefs.setInt('droppedFrames', _droppedFrames);
   }
 
@@ -1119,9 +1125,10 @@ class _StudioScreenState extends State<StudioScreen> {
 
   Future<void> _start() async {
     if (_starting || _live) return;
-    final url = _target;
-    if (url.isEmpty && !_record) {
-      setState(() => _status = 'Isi URL RTMP atau aktifkan rekam MP4');
+    final wantLive = _captureMode != 'record';
+    final url = wantLive ? _target : '';
+    if (wantLive && url.isEmpty) {
+      setState(() => _status = 'Mode Live butuh URL RTMP yang valid');
       return;
     }
     final urlError = _urlError(url);
@@ -1133,6 +1140,7 @@ class _StudioScreenState extends State<StudioScreen> {
     final token = ++_startToken;
     setState(() {
       _starting = true;
+      _record = _captureMode != 'live';
       _recordPath = '';
       _paused = false;
     });
@@ -1376,7 +1384,17 @@ class _StudioScreenState extends State<StudioScreen> {
       _togglePause();
       return;
     }
-    setState(() => _record = !_record);
+    _setCaptureMode(_record ? 'live' : (_captureMode == 'live' ? 'both' : 'record'));
+  }
+
+  /// Switches between record-only, live-only and live-while-recording.
+  void _setCaptureMode(String mode) {
+    if (_live || _starting || mode == _captureMode) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _captureMode = mode;
+      _record = mode != 'live';
+    });
     _saveSettings();
   }
 
@@ -2044,25 +2062,12 @@ class _StudioScreenState extends State<StudioScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              // Banner telemetri HUD - hanya saat siaran.
-              if (_live)
-                Container(
-                  color: const Color(0xFF181818),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.remove, size: 14, color: Colors.amber),
-                      const SizedBox(width: 6),
-                      Text('_videoFps fps, $_bitrateKbps kbps',
-                          style: const TextStyle(fontSize: 11, color: Colors.amber)),
-                    ],
-                  ),
-                ),
               _previewCard(context),
               const SizedBox(height: 12),
               _statusBar(context),
               const SizedBox(height: 12),
+              _modeSelector(),
+              const SizedBox(height: 8),
               _actionBar(),
               const SizedBox(height: 10),
               _quickRow(),
@@ -2123,6 +2128,7 @@ class _StudioScreenState extends State<StudioScreen> {
               fit: StackFit.expand,
               children: [
                 _preview,
+                if (_live && !_hudAlwaysOnTop) _telemetryHUD(context),
                 if (_live)
                   Positioned(
                     top: 12,
@@ -2169,6 +2175,7 @@ class _StudioScreenState extends State<StudioScreen> {
                       ),
                     ),
                   ),
+                if (_live && _hudAlwaysOnTop) _telemetryHUD(context),
               ],
             ),
           ),
@@ -2240,7 +2247,6 @@ class _StudioScreenState extends State<StudioScreen> {
   }
 
   /// Telemetry HUD visible only when live; shows encoder FPS, dropped frames, bitrate, connection health.
-  // ignore: unused_element
   Widget _telemetryHUD(BuildContext context) {
     if (!_live) return const SizedBox.shrink();
     // Map position string to alignment
@@ -2265,7 +2271,7 @@ class _StudioScreenState extends State<StudioScreen> {
         alignment: align,
         child: Card(
           elevation: 4,
-          color: const Color(0xFF181818),
+          color: const Color(0xFF181818).withAlpha((255 * _hudTransparency / 100).round()),
           child: Padding(
             padding: const EdgeInsets.all(8.0),
             child: Row(
@@ -2277,7 +2283,7 @@ class _StudioScreenState extends State<StudioScreen> {
                     style: TextStyle(fontSize: _hudFontSize, color: Colors.green)),
                 const SizedBox(width: 6),
                 Text('$_droppedFrames dropped',
-                    style: const TextStyle(fontSize: 12, color: Colors.white70)),
+                    style: TextStyle(fontSize: _hudFontSize, color: Colors.white70)),
                 const SizedBox(width: 6),
                 Text('$_bitrateKbps kbps',
                     style: TextStyle(fontSize: _hudFontSize, color: Colors.amber)),
@@ -2417,6 +2423,25 @@ class _StudioScreenState extends State<StudioScreen> {
     );
   }
 
+  /// Beginner-friendly capture mode: record, live, or both.
+  Widget _modeSelector() {
+    final disabled = _live || _starting;
+    ChoiceChip chip(String value, String label) => ChoiceChip(
+          label: Text(label, style: const TextStyle(fontSize: 12)),
+          selected: _captureMode == value,
+          onSelected: disabled ? null : (_) => _setCaptureMode(value),
+        );
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        chip('record', 'Rekam'),
+        chip('live', 'Live'),
+        chip('both', 'Live + Rekam'),
+      ],
+    );
+  }
+
   Widget _actionBar() {
     final running = _live || _starting;
     return AnimatedSwitcher(
@@ -2461,7 +2486,11 @@ class _StudioScreenState extends State<StudioScreen> {
               child: FilledButton.icon(
                 onPressed: _start,
                 icon: const Icon(Icons.fiber_manual_record, size: 18),
-                label: Text(_target.isEmpty ? 'Mulai Rekam' : 'Mulai Siaran'),
+                label: Text(switch (_captureMode) {
+                  'live' => 'Mulai Live',
+                  'both' => 'Mulai Live + Rekam',
+                  _ => 'Mulai Rekam',
+                }),
                 style: FilledButton.styleFrom(
                   backgroundColor: _effectiveLiveRed,
                   foregroundColor: Colors.white,
@@ -3084,10 +3113,9 @@ class _StudioScreenState extends State<StudioScreen> {
             // Saat live, rekaman berjalan di native: ubah setelah berhenti.
             onChanged: _live
                 ? null
-                : (v) => setState(() {
-                      _record = v;
-                      _saveSettings();
-                    }),
+                : (v) => _setCaptureMode(
+                      v ? (_captureMode == 'live' ? 'both' : _captureMode) : 'live',
+                    ),
           ),
           Row(
             children: [
@@ -3796,6 +3824,30 @@ class _StudioScreenState extends State<StudioScreen> {
           Text(
             'OpenOBS Mobile v0.1.0\nStudio Live Streaming & Rekaman Seluler mirip OBS Studio.',
             style: TextStyle(fontSize: 13, color: _hint(context)),
+          ),
+          const SizedBox(height: 8),
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () async {
+              await Clipboard.setData(const ClipboardData(text: '@rzz.roza'));
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Instagram @rzz.roza disalin')),
+                );
+              }
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  const Icon(Icons.camera_alt_outlined, size: 16),
+                  const SizedBox(width: 8),
+                  Text('Instagram: @rzz.roza', style: TextStyle(fontSize: 13, color: _hint(context))),
+                  const SizedBox(width: 6),
+                  Icon(Icons.copy_rounded, size: 13, color: _hint(context)),
+                ],
+              ),
+            ),
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(

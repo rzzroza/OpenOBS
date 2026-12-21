@@ -1367,4 +1367,27 @@ void main() {
     await tester.tap(find.text('Stop'));
     await tester.pumpAndSettle();
   });
+
+  testWidgets('mode selector mengganti aksi utama dan validasi Live', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Live'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mulai Live'), findsOneWidget);
+
+    // Live tanpa URL: mulai ditolak dengan pesan jelas.
+    await tester.tap(find.text('Mulai Live'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('butuh URL RTMP'), findsOneWidget);
+
+    await tester.tap(find.text('Live + Rekam'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mulai Live + Rekam'), findsOneWidget);
+  });
 }
