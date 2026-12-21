@@ -117,6 +117,8 @@ void main() {
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       if (call.method == 'listVideoFilters') return <String>[];
+      if (call.method == 'secureLoad') return null;
+      if (call.method == 'secureSave') return true;
       return true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
@@ -166,6 +168,8 @@ void main() {
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       if (call.method == 'listVideoFilters') return <String>[];
+      if (call.method == 'secureLoad') return null;
+      if (call.method == 'secureSave') return true;
       return true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
@@ -236,6 +240,8 @@ void main() {
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       if (call.method == 'listVideoFilters') return <String>[];
+      if (call.method == 'secureLoad') return null;
+      if (call.method == 'secureSave') return true;
       return true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
@@ -275,6 +281,8 @@ void main() {
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       if (call.method == 'listVideoFilters') return <String>[];
+      if (call.method == 'secureLoad') return null;
+      if (call.method == 'secureSave') return true;
       return true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
@@ -312,6 +320,8 @@ void main() {
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       if (call.method == 'listVideoFilters') return <String>[];
+      if (call.method == 'secureLoad') return null;
+      if (call.method == 'secureSave') return true;
       return true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
@@ -344,6 +354,8 @@ void main() {
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
+      if (call.method == 'secureLoad') return null;
+      if (call.method == 'secureSave') return true;
       if (call.method == 'listVideoFilters') return <String>[];
       if (call.method == 'listRecordings') {
         return <Map<String, Object?>>[
@@ -393,6 +405,8 @@ void main() {
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       if (call.method == 'listVideoFilters') return <String>[];
+      if (call.method == 'secureLoad') return null;
+      if (call.method == 'secureSave') return true;
       return true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
@@ -421,6 +435,8 @@ void main() {
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
+      if (call.method == 'secureLoad') return null;
+      if (call.method == 'secureSave') return true;
       if (call.method == 'listRecordings') {
         return <Map<String, Object?>>[
           {
@@ -469,6 +485,8 @@ void main() {
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       if (call.method == 'listVideoFilters') return <String>[];
+      if (call.method == 'secureLoad') return null;
+      if (call.method == 'secureSave') return true;
       return true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
@@ -592,6 +610,8 @@ void main() {
     SharedPreferences.setMockInitialValues({
       'hotkeys': true,
       'countdownSeconds': 0,
+      'captureMode': 'both',
+      'url': 'rtmp://contoh/live',
       'scenes': Scene.encodeList([
         Scene(name: 'Scene Hotkey', volume: 42),
       ]),
@@ -602,6 +622,8 @@ void main() {
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       if (call.method == 'listVideoFilters') return <String>[];
+      if (call.method == 'secureLoad') return null;
+      if (call.method == 'secureSave') return true;
       return true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
@@ -661,6 +683,8 @@ void main() {
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       if (call.method == 'listVideoFilters') return <String>[];
+      if (call.method == 'secureLoad') return null;
+      if (call.method == 'secureSave') return true;
       return true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
@@ -737,6 +761,8 @@ void main() {
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       if (call.method == 'listVideoFilters') return <String>[];
+      if (call.method == 'secureLoad') return null;
+      if (call.method == 'secureSave') return true;
       return true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
@@ -835,6 +861,8 @@ void main() {
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       if (call.method == 'listVideoFilters') return <String>[];
+      if (call.method == 'secureLoad') return null;
+      if (call.method == 'secureSave') return true;
       return true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
@@ -904,6 +932,8 @@ void main() {
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       if (call.method == 'listVideoFilters') return <String>[];
+      if (call.method == 'secureLoad') return null;
+      if (call.method == 'secureSave') return true;
       return true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
@@ -989,6 +1019,8 @@ void main() {
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
+      if (call.method == 'secureLoad') return null;
+      if (call.method == 'secureSave') return true;
       if (call.method == 'listVideoFilters') return <String>[];
       if (call.method == 'takeScreenshot') return '/data/files/Pictures/OpenOBS_1.png';
       return true;
@@ -1020,6 +1052,8 @@ void main() {
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (call) async {
       if (call.method == 'listVideoFilters') return <String>[];
+      if (call.method == 'secureLoad') return null;
+      if (call.method == 'secureSave') return true;
       return true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
@@ -1074,6 +1108,8 @@ void main() {
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       if (call.method == 'listVideoFilters') return <String>[];
+      if (call.method == 'secureLoad') return null;
+      if (call.method == 'secureSave') return true;
       return true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
@@ -1350,6 +1386,8 @@ void main() {
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (call) async {
       if (call.method == 'listVideoFilters') return <String>[];
+      if (call.method == 'secureLoad') return null;
+      if (call.method == 'secureSave') return true;
       return true;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));

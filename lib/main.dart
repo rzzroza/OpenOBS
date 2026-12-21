@@ -533,9 +533,6 @@ class _StudioScreenState extends State<StudioScreen> {
       final savedMode = prefs.getString('captureMode');
       if (savedMode != null && const {'record', 'live', 'both'}.contains(savedMode)) {
         _captureMode = savedMode;
-      } else {
-        // Pengguna lama: tentukan mode dari toggle rekam dan URL yang ada.
-        _captureMode = _url.text.trim().isNotEmpty ? (_record ? 'both' : 'live') : 'record';
       }
       // Bersihkan AV1 dari pengaturan lama (belum didukung native).
       if (_encoderType == 'AV1') {
@@ -544,17 +541,29 @@ class _StudioScreenState extends State<StudioScreen> {
       }
     });
     // Stream URL/key lives in Keystore-backed storage, not plaintext prefs.
+    final legacyPrefsUrl = prefs.getString('url');
     final storedUrl = await OpenObsStream.secureLoad('streamUrl');
     if (!mounted) return;
-    if (storedUrl != null && storedUrl.isNotEmpty) {
-      _savedUrl = storedUrl;
-      setState(() => _url.text = storedUrl);
-    } else if (_url.text.trim().isNotEmpty) {
-      final migrated = await OpenObsStream.secureSave('streamUrl', _url.text.trim());
-      if (migrated) {
-        _savedUrl = _url.text.trim();
-        await prefs.remove('url');
-      }
+    var resolvedUrl = (storedUrl != null && storedUrl.isNotEmpty) ? storedUrl : '';
+    if (resolvedUrl.isEmpty && legacyPrefsUrl != null && legacyPrefsUrl.trim().isNotEmpty) {
+      resolvedUrl = legacyPrefsUrl.trim();
+      final migrated = await OpenObsStream.secureSave('streamUrl', resolvedUrl);
+      if (migrated) await prefs.remove('url');
+    } else if (legacyPrefsUrl != null) {
+      await prefs.remove('url');
+    }
+    if (resolvedUrl.isNotEmpty) {
+      _savedUrl = resolvedUrl;
+      setState(() => _url.text = resolvedUrl);
+    }
+    // Migrasi mode setelah URL final diketahui (pengguna lama).
+    if (_captureMode != 'record' && _captureMode != 'live' && _captureMode != 'both') {
+      // unreachable; guard
+    }
+    final savedMode2 = prefs.getString('captureMode');
+    if (savedMode2 == null || !const {'record', 'live', 'both'}.contains(savedMode2)) {
+      final migratedMode = resolvedUrl.isNotEmpty ? (_record ? 'both' : 'live') : 'record';
+      if (mounted) setState(() => _captureMode = migratedMode);
     }
     await _autoTuneToDevice(prefs);
     if (_autoUpdateCheck) _checkForUpdate(silent: true);
