@@ -2070,14 +2070,18 @@ class _StudioScreenState extends State<StudioScreen> {
       appBar: settingsOpen
           ? AppBar(
               automaticallyImplyLeading: false,
-              leading: _settingsView == 2
-                  ? IconButton(
-                      key: const ValueKey('settingsBack'),
-                      tooltip: 'Kembali',
-                      icon: const Icon(Icons.arrow_back_rounded),
-                      onPressed: () => setState(() => _settingsView = 1),
-                    )
-                  : null,
+              leading: IconButton(
+                key: const ValueKey('settingsBack'),
+                tooltip: 'Kembali',
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: () => setState(() {
+                  if (_settingsView == 2) {
+                    _settingsView = 1;
+                  } else {
+                    _tab = 0;
+                  }
+                }),
+              ),
               title: Text(_settingsView == 2 ? _settingsTabs[_settingsTab].$1 : 'Pengaturan'),
             )
           : AppBar(
