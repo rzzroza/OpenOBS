@@ -2525,7 +2525,7 @@ class _StudioScreenState extends State<StudioScreen> {
                 Expanded(
                   flex: 2,
                   child: FilledButton.icon(
-                    onPressed: _starting && !_live ? _stop : _confirmStop,
+                    onPressed: _starting && !_live ? () => _stop() : () => _confirmStop(),
                     icon: const Icon(Icons.stop_rounded, size: 20),
                     label: Text(_starting && !_live ? 'Batal' : 'Stop'),
                     style: FilledButton.styleFrom(
