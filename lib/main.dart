@@ -2136,17 +2136,13 @@ class _StudioScreenState extends State<StudioScreen> {
               const SizedBox(height: 12),
               _statusBar(context),
               const SizedBox(height: 12),
-              _modeSelector(),
-              const SizedBox(height: 8),
-              _actionBar(),
+              _controlDeck(context),
               const SizedBox(height: 10),
               _quickRow(),
               const SizedBox(height: 10),
               _scenesRow(context),
               const SizedBox(height: 10),
               _quickFilters(context),
-              const SizedBox(height: 10),
-              _vuMeter(context),
               if (_live) ...[
                 const SizedBox(height: 12),
                 _statsCard(context),
@@ -2633,6 +2629,29 @@ class _StudioScreenState extends State<StudioScreen> {
                 ),
               ),
             ),
+    );
+  }
+
+  /// Mode, aksi utama dan level mic dalam satu kartu: kontrol siaran
+  /// terbaca sebagai satu unit, bukan potongan yang ditempel.
+  Widget _controlDeck(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+      decoration: BoxDecoration(
+        color: _cardBg(context),
+        borderRadius: BorderRadius.circular(_rCard),
+        border: Border.all(color: _cardBorder(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _modeSelector(),
+          const SizedBox(height: 10),
+          _actionBar(),
+          const SizedBox(height: 10),
+          _vuMeter(context),
+        ],
+      ),
     );
   }
 
