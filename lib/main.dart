@@ -166,9 +166,9 @@ class OpenObsAppState extends State<OpenObsApp> {
           titleSpacing: 16,
           titleTextStyle: TextStyle(
             color: Color(0xFF0F172A),
-            fontSize: 18,
+            fontSize: 20,
             fontWeight: FontWeight.w700,
-            letterSpacing: 0.5,
+            letterSpacing: 0.2,
           ),
         ),
         inputDecorationTheme: InputDecorationTheme(
@@ -203,6 +203,18 @@ class OpenObsAppState extends State<OpenObsApp> {
             (s) => s.contains(WidgetState.selected) ? accent : const Color(0xFFCBD5E1),
           ),
         ),
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: const Color(0xFFF8FAFC),
+          indicatorColor: accent.withAlpha(30),
+          labelTextStyle: WidgetStateProperty.resolveWith(
+            (states) => kTextDetail.copyWith(
+              fontWeight: FontWeight.w600,
+              color: states.contains(WidgetState.selected)
+                  ? const Color(0xFF0F172A)
+                  : const Color(0xFF64748B),
+            ),
+          ),
+        ),
       ),
       darkTheme: ThemeData(
         useMaterial3: true,
@@ -217,9 +229,9 @@ class OpenObsAppState extends State<OpenObsApp> {
           titleSpacing: 16,
           titleTextStyle: TextStyle(
             color: Colors.white,
-            fontSize: 18,
+            fontSize: 20,
             fontWeight: FontWeight.w700,
-            letterSpacing: 0.5,
+            letterSpacing: 0.2,
           ),
         ),
         inputDecorationTheme: InputDecorationTheme(
@@ -252,6 +264,21 @@ class OpenObsAppState extends State<OpenObsApp> {
           ),
           trackColor: WidgetStateProperty.resolveWith(
             (s) => s.contains(WidgetState.selected) ? accent : const Color(0xFF333333),
+          ),
+        ),
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: kObsidianSurface,
+          indicatorColor: accent.withAlpha(40),
+          labelTextStyle: WidgetStateProperty.resolveWith(
+            (states) => kTextDetail.copyWith(
+              fontWeight: FontWeight.w600,
+              color: states.contains(WidgetState.selected) ? Colors.white : Colors.white60,
+            ),
+          ),
+          iconTheme: WidgetStateProperty.resolveWith(
+            (states) => IconThemeData(
+              color: states.contains(WidgetState.selected) ? accent : Colors.white60,
+            ),
           ),
         ),
       ),
@@ -368,6 +395,7 @@ class _StudioScreenState extends State<StudioScreen> {
   String _deviceTier = '';
   int _settingsTab = 0;
   int _settingsView = 0; // 0 = dashboard, 1 = daftar kategori, 2 = sub-halaman
+  int _tab = 0; // 0 = Studio, 1 = Rekaman, 2 = Pengaturan
   bool _starting = false;
   bool _stopping = false;
   bool _streamingSession = false;
@@ -1810,26 +1838,40 @@ class _StudioScreenState extends State<StudioScreen> {
     );
   }
 
-  Future<void> _showRecordings() async {
+  /// Rekaman terakhir; null berarti sedang dimuat.
+  List<Map<String, Object?>>? _recordings;
+
+  Future<void> _loadRecordings() async {
     final list = await OpenObsStream.listRecordings();
     if (!mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      backgroundColor: _cardBg(context),
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheet) {
-          if (list.isEmpty) {
-            return SizedBox(
-              height: 160,
-              child: Center(
-                child: Text('Belum ada rekaman', style: TextStyle(color: _hint(context))),
-              ),
-            );
-          }
-          return ListView.separated(
-            shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+    setState(() => _recordings = list);
+  }
+
+  Widget _recordingsBody(BuildContext context) {
+    final list = _recordings;
+    if (list == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    void setSheet(VoidCallback fn) => setState(fn);
+    if (list.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.video_library_outlined, size: 40, color: _hint(context)),
+            const SizedBox(height: 8),
+            Text('Belum ada rekaman', style: kTextSubtitle.copyWith(color: _hint(context))),
+            const SizedBox(height: 4),
+            Text(
+              'Rekaman MP4 muncul di sini setelah direkam.',
+              style: kTextDetail.copyWith(color: _hint(context)),
+            ),
+          ],
+        ),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             itemCount: list.length,
             separatorBuilder: (_, __) => const Divider(),
             itemBuilder: (_, i) {
@@ -1849,7 +1891,7 @@ class _StudioScreenState extends State<StudioScreen> {
                 ),
                 subtitle: Text(
                   '${sizeMb.toStringAsFixed(1)} MB  •  ${modified.toString().substring(0, 16)}',
-                  style: TextStyle(fontSize: 11, color: _hint(context)),
+                  style: kTextDetail.copyWith(color: _hint(context)),
                 ),
                 onTap: () async {
                   final ok = await OpenObsStream.openRecording(path);
@@ -1981,9 +2023,6 @@ class _StudioScreenState extends State<StudioScreen> {
               );
             },
           );
-        },
-      ),
-    );
   }
 
   Widget get _preview => _screen
@@ -2014,26 +2053,44 @@ class _StudioScreenState extends State<StudioScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final settingsOpen = _settingsView > 0;
+    final settingsOpen = _tab == 2;
     return PopScope(
-      canPop: !settingsOpen,
+      canPop: _tab == 0,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setState(() => _settingsView = _settingsView == 2 ? 1 : 0);
+        if (didPop) return;
+        setState(() {
+          if (_tab == 2 && _settingsView == 2) {
+            _settingsView = 1;
+          } else {
+            _tab = 0;
+          }
+        });
       },
       child: Scaffold(
       appBar: settingsOpen
           ? AppBar(
-              leading: IconButton(
-                key: const ValueKey('settingsBack'),
-                tooltip: 'Kembali',
-                icon: const Icon(Icons.arrow_back_rounded),
-                onPressed: () => setState(() => _settingsView = _settingsView == 2 ? 1 : 0),
-              ),
+              automaticallyImplyLeading: false,
+              leading: _settingsView == 2
+                  ? IconButton(
+                      key: const ValueKey('settingsBack'),
+                      tooltip: 'Kembali',
+                      icon: const Icon(Icons.arrow_back_rounded),
+                      onPressed: () => setState(() => _settingsView = 1),
+                    )
+                  : null,
               title: Text(_settingsView == 2 ? _settingsTabs[_settingsTab].$1 : 'Pengaturan'),
             )
           : AppBar(
-        title: const Text('OpenOBS'),
-        actions: [
+        title: Text(_tab == 1 ? 'Rekaman Tersimpan' : 'OpenOBS'),
+        actions: _tab == 1
+            ? [
+                IconButton(
+                  tooltip: 'Muat Ulang',
+                  icon: const Icon(Icons.refresh_rounded),
+                  onPressed: _loadRecordings,
+                ),
+              ]
+            : [
           _connectionIndicator(),
           const SizedBox(width: 10),
           IconButton(
@@ -2055,9 +2112,10 @@ class _StudioScreenState extends State<StudioScreen> {
       body: Focus(
         autofocus: true,
         onKeyEvent: _onHotkey,
-        child: settingsOpen
-            ? _settingsBody(context)
-            : DecoratedBox(
+        child: switch (_tab) {
+          1 => _recordingsBody(context),
+          2 => _settingsBody(context),
+          _ => DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
@@ -2089,11 +2147,39 @@ class _StudioScreenState extends State<StudioScreen> {
                 const SizedBox(height: 12),
                 _statsCard(context),
               ],
-              const SizedBox(height: 10),
-              _settingsEntry(context),
             ],
           ),
         ),
+        },
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tab,
+        height: 68,
+        onDestinationSelected: (i) {
+          setState(() {
+            _tab = i;
+            if (i == 1) _recordings = null;
+            if (i == 2) _settingsView = 1;
+          });
+          if (i == 1) _loadRecordings();
+        },
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.videocam_outlined),
+            selectedIcon: Icon(Icons.videocam_rounded),
+            label: 'Studio',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.video_library_outlined),
+            selectedIcon: Icon(Icons.video_library_rounded),
+            label: 'Rekaman',
+          ),
+          NavigationDestination(
+            key: ValueKey('openSettings'),
+            icon: Icon(Icons.tune_rounded),
+            label: 'Pengaturan',
+          ),
+        ],
       ),
       ),
     );
@@ -2304,27 +2390,50 @@ class _StudioScreenState extends State<StudioScreen> {
   }
 
   Widget _statusBar(BuildContext context) {
-    return Container(
+    final stateColor = _live
+        ? _effectiveLiveRed
+        : _starting
+            ? _effectiveAccent
+            : _hint(context);
+    final active = _live || _starting;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: _cardBg(context),
+        color: active ? stateColor.withAlpha(18) : _cardBg(context),
         borderRadius: BorderRadius.circular(_rCtl),
-        border: Border.all(color: _cardBorder(context)),
+        border: Border.all(color: active ? stateColor.withAlpha(110) : _cardBorder(context)),
       ),
       child: Row(
         children: [
-          Icon(
-            _live ? Icons.sensors : Icons.sensors_off,
-            size: 16,
-            color: _live ? _effectiveLiveRed : _hint(context),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 250),
+            child: _starting
+                ? SizedBox(
+                    key: const ValueKey('starting'),
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: stateColor),
+                  )
+                : Icon(
+                    _live ? Icons.sensors : Icons.sensors_off,
+                    key: ValueKey(_live),
+                    size: 16,
+                    color: stateColor,
+                  ),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              _status,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13, color: _statusColor(context), fontWeight: FontWeight.w500),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 250),
+              child: Text(
+                _status,
+                key: ValueKey(_status),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: kTextBody.copyWith(color: _statusColor(context), fontWeight: FontWeight.w500),
+              ),
             ),
           ),
           ValueListenableBuilder<int>(
@@ -2531,8 +2640,6 @@ class _StudioScreenState extends State<StudioScreen> {
         _quickAction(Icons.photo_camera_rounded, 'Foto', _screenshot),
         const SizedBox(width: 8),
         _quickAction(Icons.image_rounded, 'Logo', _pickLogo),
-        const SizedBox(width: 8),
-        _quickAction(Icons.video_library_rounded, 'Rekaman', _showRecordings),
       ],
     );
   }
@@ -2662,34 +2769,6 @@ class _StudioScreenState extends State<StudioScreen> {
     );
   }
 
-  Widget _settingsEntry(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: _cardBg(context),
-        borderRadius: BorderRadius.circular(_rCard),
-        border: Border.all(color: _cardBorder(context)),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: ListTile(
-          key: const ValueKey('openSettings'),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCard)),
-          leading: Icon(Icons.tune_rounded, color: _effectiveAccent),
-          title: const Text('Pengaturan', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-          subtitle: Text(
-            'Video, output, audio, overlay, lainnya',
-            style: TextStyle(fontSize: 11, color: _hint(context)),
-          ),
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => setState(() {
-            _settingsView = 1;
-            _settingsTab = 0;
-          }),
-        ),
-      ),
-    );
-  }
-
   static final _settingsTabs = [
     ('General', Icons.folder_rounded),
     ('Video Quality', Icons.videocam_rounded),
@@ -2796,14 +2875,14 @@ class _StudioScreenState extends State<StudioScreen> {
                   _settingsTabs[i].$1,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.2),
+                  style: kTextBody.copyWith(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   _settingsSubtitles[i],
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 10.5, height: 1.3, color: _hint(context)),
+                  style: kTextDetail.copyWith(color: _hint(context)),
                 ),
               ],
             ),
@@ -4029,8 +4108,7 @@ class _SectionHeader extends StatelessWidget {
         const SizedBox(width: 8),
         Text(
           title.toUpperCase(),
-          style: TextStyle(
-            fontSize: 12,
+          style: kTextDetail.copyWith(
             fontWeight: FontWeight.w700,
             letterSpacing: 1.2,
             color: Theme.of(context).brightness == Brightness.dark ? Colors.white70 : Colors.black87,
