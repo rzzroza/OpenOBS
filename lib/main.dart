@@ -381,6 +381,8 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _showGuides = false;
   final _level = ValueNotifier<int>(0);
   SharedPreferences? _prefs;
+  /// Last stream URL successfully handed to Keystore storage.
+  String? _savedUrl;
 
   Color get _effectiveAccent => Theme.of(context).colorScheme.primary;
 
@@ -530,10 +532,14 @@ class _StudioScreenState extends State<StudioScreen> {
     final storedUrl = await OpenObsStream.secureLoad('streamUrl');
     if (!mounted) return;
     if (storedUrl != null && storedUrl.isNotEmpty) {
+      _savedUrl = storedUrl;
       setState(() => _url.text = storedUrl);
     } else if (_url.text.trim().isNotEmpty) {
       final migrated = await OpenObsStream.secureSave('streamUrl', _url.text.trim());
-      if (migrated) await prefs.remove('url');
+      if (migrated) {
+        _savedUrl = _url.text.trim();
+        await prefs.remove('url');
+      }
     }
     await _autoTuneToDevice(prefs);
     if (_autoUpdateCheck) _checkForUpdate(silent: true);
@@ -542,8 +548,15 @@ class _StudioScreenState extends State<StudioScreen> {
   void _saveSettings() {
     final prefs = _prefs;
     if (prefs == null) return;
-    // Never write the stream URL/key to plaintext prefs.
-    OpenObsStream.secureSave('streamUrl', _url.text.trim());
+    // Never write the stream URL/key to plaintext prefs. Only rewrite when it
+    // changed; on failure clear the cache so the next save retries.
+    final url = _url.text.trim();
+    if (url != _savedUrl) {
+      _savedUrl = url;
+      OpenObsStream.secureSave('streamUrl', url).then((ok) {
+        if (!ok) _savedUrl = null;
+      });
+    }
     prefs.setInt('quality', _quality.index);
     prefs.setBool('filters', _filters);
     prefs.setBool('record', _record);
@@ -627,6 +640,7 @@ class _StudioScreenState extends State<StudioScreen> {
     if (_checkingUpdate) return;
     if (silent && !kReleaseMode) return;
     if (!kIsWeb && Platform.environment['FLUTTER_TEST'] == 'true') return;
+    if (!mounted) return;
     setState(() {
       _checkingUpdate = true;
       _updateStatus = 'Memeriksa update dari server...';
@@ -656,7 +670,8 @@ class _StudioScreenState extends State<StudioScreen> {
         req.headers.set('Cache-Control', 'no-cache');
         final res = await req.close().timeout(const Duration(seconds: 12));
         if (res.statusCode == 200) {
-          info = jsonDecode(await res.transform(utf8.decoder).join()) as Map<String, dynamic>;
+          final body = await res.transform(utf8.decoder).join().timeout(const Duration(seconds: 12));
+          info = jsonDecode(body) as Map<String, dynamic>;
         }
       } finally {
         client.close(force: true);
@@ -715,7 +730,6 @@ class _StudioScreenState extends State<StudioScreen> {
       return;
     }
     setState(() => _updateStatus = 'Mulai mengunduh pembaruan build $build...');
-    if (go != true || !mounted) return;
 
     // Show progress dialog
     final progress = ValueNotifier<int>(-1);
@@ -775,6 +789,7 @@ class _StudioScreenState extends State<StudioScreen> {
       ),
     );
 
+    final nav = Navigator.of(context, rootNavigator: true);
     String? path;
     try {
       path = await OpenObsStream.downloadApk(apkUrl, 'openobs-$build.apk');
@@ -785,14 +800,15 @@ class _StudioScreenState extends State<StudioScreen> {
       path = null;
       stage.value = 'Gagal: $e';
     }
-    if (!mounted) return;
-    if (path != null) {
+    // Release the dialog closures; late progress events are ignored.
+    OpenObsStream.onUpdateProgress((_) {});
+    if (path != null && mounted) {
       progress.value = 100;
       stage.value = 'Unduhan selesai (100%). Membuka pemasang Android...';
       await Future<void>.delayed(const Duration(milliseconds: 400));
-      if (!mounted) return;
     }
-    Navigator.of(context).pop(); // dismiss progress dialog
+    if (nav.mounted) nav.pop(); // dismiss progress dialog
+    if (!mounted) return;
 
     if (path == null) {
       setState(() => _updateStatus = 'Unduhan gagal: ${stage.value}');
@@ -1017,7 +1033,7 @@ class _StudioScreenState extends State<StudioScreen> {
         _bitrateKbps = 1500;
       });
     } else {
-      // balanced: keep current or default 720p
+      // balanced: 720p profile (overwrites manual quality/fps/bitrate)
       setState(() {
         _quality = QualityPreset.all[1]; // 720p
         _videoFps = 30;
