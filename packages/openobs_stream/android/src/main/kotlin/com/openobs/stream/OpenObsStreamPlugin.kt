@@ -49,8 +49,6 @@ import com.pedro.library.base.recording.RecordController
 import com.pedro.library.generic.GenericStream
 import com.pedro.library.util.AndroidMuxerRecordController
 import com.pedro.library.util.AndroidMuxerWebmRecordController
-import com.pedro.library.util.FlvMuxerRecordController
-import com.pedro.library.util.Mpeg2TsMuxerRecordController
 import com.pedro.library.view.TakePhotoCallback
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
@@ -73,8 +71,8 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         const val SCREEN_REQUEST_CODE = 4102
         const val OVERLAY_REQUEST_CODE = 4103
         const val CHROMA_REQUEST_CODE = 4104
-        val RECORDING_FORMATS = listOf("mp4", "webm", "flv", "ts")
-        val RECORDING_EXTS = listOf(".mp4", ".webm", ".flv", ".ts")
+        val RECORDING_FORMATS = listOf("mp4", "webm")
+        val RECORDING_EXTS = listOf(".mp4", ".webm")
         // Adaptive bitrate: 20% steps, 300 kbps floor, 30s stable before raising.
         const val BITRATE_FLOOR = 300 * 1024
         const val BITRATE_STEP_MS = 5000L
@@ -1020,8 +1018,6 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     /** Picks the muxer that matches the selected recording format. */
     private fun createRecordController(format: String): RecordController = when (format) {
         "webm" -> AndroidMuxerWebmRecordController()
-        "flv" -> FlvMuxerRecordController()
-        "ts" -> Mpeg2TsMuxerRecordController()
         else -> AndroidMuxerRecordController()
     }
 
@@ -1057,8 +1053,6 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private fun mimeFor(path: String): String = when {
         path.endsWith(".png", ignoreCase = true) -> "image/png"
         path.endsWith(".webm", ignoreCase = true) -> "video/webm"
-        path.endsWith(".ts", ignoreCase = true) -> "video/mp2t"
-        path.endsWith(".flv", ignoreCase = true) -> "video/x-flv"
         else -> "video/mp4"
     }
 

@@ -560,38 +560,6 @@ void main() {
     expect(prefs.getString('scenes'), contains('Scene Tes'));
   });
 
-  testWidgets('hotkey dapat diaktifkan dari Pengaturan dan tersimpan', (tester) async {
-    tester.view.physicalSize = const Size(400, 4000);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
-    SharedPreferences.setMockInitialValues({'hotkeys': false});
-
-    await tester.pumpWidget(const OpenObsApp());
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Pengaturan'));
-    await tester.pumpAndSettle();
-    await selectTab(tester, 'General');
-
-    // Kartu Hotkey menampilkan daftar shortcut.
-    expect(find.text('Aktifkan Hotkey'), findsOneWidget);
-    expect(find.text('Space'), findsOneWidget);
-    expect(find.text('Mute mikrofon'), findsOneWidget);
-    expect(find.text('Terapkan scene N'), findsOneWidget);
-
-    await tester.ensureVisible(find.text('Aktifkan Hotkey'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Aktifkan Hotkey'));
-    await tester.pumpAndSettle();
-
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getBool('hotkeys'), isTrue);
-    expect(
-      tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, 'Aktifkan Hotkey')).value,
-      isTrue,
-    );
-  });
-
   testWidgets('cek update otomatis dapat dimatikan dan tersimpan', (tester) async {
     tester.view.physicalSize = const Size(400, 4000);
     tester.view.devicePixelRatio = 1.0;
@@ -608,75 +576,6 @@ void main() {
     await tester.pumpAndSettle();
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('autoUpdateCheck'), isFalse);
-  });
-
-  testWidgets('hotkey keyboard memicu aksi studio', (tester) async {
-    tester.view.physicalSize = const Size(400, 4000);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
-    SharedPreferences.setMockInitialValues({
-      'hotkeys': true,
-      'countdownSeconds': 0,
-      'captureMode': 'both',
-      'url': 'rtmp://contoh/live',
-      'scenes': Scene.encodeList([
-        Scene(name: 'Scene Hotkey', volume: 42),
-      ]),
-    });
-    final calls = <MethodCall>[];
-    const channel = MethodChannel('com.openobs.stream/control');
-    final messenger = tester.binding.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      calls.add(call);
-      if (call.method == 'listVideoFilters') return <String>[];
-      if (call.method == 'secureLoad') return null;
-      if (call.method == 'secureSave') return true;
-      return true;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
-    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
-
-    await tester.pumpWidget(const OpenObsApp());
-    await tester.pumpAndSettle();
-
-    // M = mute mikrofon.
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
-    await tester.pumpAndSettle();
-    expect(
-      calls.any((c) => c.method == 'setAudioMute' && (c.arguments as Map)['muted'] == true),
-      isTrue,
-    );
-
-    // F = flip kamera.
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
-    await tester.pumpAndSettle();
-    expect(calls.any((c) => c.method == 'flipCamera'), isTrue);
-    // Selesaikan snackbar flip agar tidak ada timer tertinggal.
-    await tester.pump(const Duration(seconds: 5));
-    await tester.pumpAndSettle();
-
-    // 1 = terapkan scene pertama.
-    await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Scene Hotkey')).selected,
-      isTrue,
-    );
-
-    // R = rekam on/off saat idle (opsi rekam).
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
-    await tester.pumpAndSettle();
-    expect((await SharedPreferences.getInstance()).getBool('record'), isFalse);
-
-    // Space = mulai, Space lagi = stop.
-    await tester.sendKeyEvent(LogicalKeyboardKey.space);
-    await tester.pumpAndSettle();
-    expect(find.text('Stop'), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.space);
-    await tester.pumpAndSettle();
-    expect(find.text('Stop'), findsNothing);
   });
 
   testWidgets('mixer audio: mute toggle dan label dB', (tester) async {
@@ -750,60 +649,6 @@ void main() {
     await tester.tap(find.text('Noise Suppressor'));
     await tester.pumpAndSettle();
     expect((await SharedPreferences.getInstance()).getBool('noiseSuppressor'), isFalse);
-  });
-
-  testWidgets('hotkey diabaikan saat mengetik atau sheet terbuka', (tester) async {
-    tester.view.physicalSize = const Size(400, 4000);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
-    SharedPreferences.setMockInitialValues({
-      'hotkeys': true,
-      'scenes': Scene.encodeList([
-        Scene(name: 'Scene Hotkey'),
-      ]),
-    });
-    final calls = <MethodCall>[];
-    const channel = MethodChannel('com.openobs.stream/control');
-    final messenger = tester.binding.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      calls.add(call);
-      if (call.method == 'listVideoFilters') return <String>[];
-      if (call.method == 'secureLoad') return null;
-      if (call.method == 'secureSave') return true;
-      return true;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
-    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
-
-    await tester.pumpWidget(const OpenObsApp());
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Pengaturan'));
-    await tester.pumpAndSettle();
-
-    // Fokus di TextField: hotkey diabaikan.
-    await selectTab(tester, 'Streaming / RTMP');
-    await tester.tap(find.byType(TextField).first);
-    await tester.pumpAndSettle();
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
-    await tester.pumpAndSettle();
-    expect(calls.any((c) => c.method == 'setAudioMute'), isFalse);
-
-    // Bottom sheet terbuka: hotkey diabaikan.
-    await closeSettings(tester);
-    await tester.longPress(find.widgetWithText(ChoiceChip, 'Scene Hotkey'));
-    await tester.pumpAndSettle();
-    expect(find.text('Terapkan Scene'), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.space);
-    await tester.pumpAndSettle();
-    expect(calls.any((c) => c.method == 'start'), isFalse);
-
-    // Tutup sheet + lepaskan fokus agar tidak ada timer tertinggal.
-    await tester.tapAt(const Offset(200, 100));
-    await tester.pumpAndSettle();
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pumpAndSettle();
   });
 
   testWidgets('tema dan aksen dapat diubah dan tersimpan', (tester) async {

@@ -388,7 +388,6 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _reconnect = true;
   int _countdownSeconds = 3;
   bool _lockLandscape = false;
-  bool _hotkeys = true;
   bool _autoUpdateCheck = true;
   bool _checkingUpdate = false;
   String _updateStatus = '';
@@ -541,7 +540,6 @@ class _StudioScreenState extends State<StudioScreen> {
       _countdownSeconds = (prefs.getInt('countdownSeconds') ?? _countdownSeconds).clamp(0, 10);
       _filenamePattern.text = prefs.getString('filenamePattern') ?? _defaultFilenamePattern;
       _lockLandscape = prefs.getBool('lockLandscape') ?? _lockLandscape;
-      _hotkeys = prefs.getBool('hotkeys') ?? _hotkeys;
       _autoUpdateCheck = prefs.getBool('autoUpdateCheck') ?? _autoUpdateCheck;
       _deviceTier = prefs.getString('deviceTier') ?? _deviceTier;
       _chromaSensitivity = prefs.getDouble('chroma') ?? _chromaSensitivity;
@@ -641,7 +639,6 @@ class _StudioScreenState extends State<StudioScreen> {
     prefs.setInt('countdownSeconds', _countdownSeconds);
     prefs.setString('filenamePattern', _filenamePattern.text);
     prefs.setBool('lockLandscape', _lockLandscape);
-    prefs.setBool('hotkeys', _hotkeys);
     prefs.setBool('autoUpdateCheck', _autoUpdateCheck);
     prefs.setString('deviceTier', _deviceTier);
     prefs.setDouble('chroma', _chromaSensitivity);
@@ -1117,8 +1114,6 @@ class _StudioScreenState extends State<StudioScreen> {
   static const _formatLabels = <String, String>{
     'mp4': 'MP4',
     'webm': 'WebM',
-    'flv': 'FLV',
-    'ts': 'TS',
   };
   static const _defaultFilenamePattern = 'openobs_%CCYY-%MM-%DD_%HH-%mm-%ss';
 
@@ -1253,7 +1248,7 @@ class _StudioScreenState extends State<StudioScreen> {
     }
   }
 
-  /// Konfirmasi sebelum mengeksekusi stop dari tombol (hotkey tetap langsung).
+  /// Konfirmasi sebelum mengeksekusi stop dari tombol.
   Future<void> _confirmStop() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -1369,68 +1364,10 @@ class _StudioScreenState extends State<StudioScreen> {
     );
   }
 
-  static const _digitKeys = [
-    LogicalKeyboardKey.digit1,
-    LogicalKeyboardKey.digit2,
-    LogicalKeyboardKey.digit3,
-    LogicalKeyboardKey.digit4,
-    LogicalKeyboardKey.digit5,
-    LogicalKeyboardKey.digit6,
-    LogicalKeyboardKey.digit7,
-    LogicalKeyboardKey.digit8,
-    LogicalKeyboardKey.digit9,
-  ];
-
-  static int? _sceneNumber(LogicalKeyboardKey key) {
-    final i = _digitKeys.indexOf(key);
-    return i < 0 ? null : i + 1;
-  }
-
-  bool get _editingText {
-    final ctx = FocusManager.instance.primaryFocus?.context;
-    if (ctx == null || !ctx.mounted) return false;
-    return ctx.widget is EditableText ||
-        ctx.findAncestorWidgetOfExactType<EditableText>() != null;
-  }
-
-  KeyEventResult _onHotkey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    if (!_hotkeys) return KeyEventResult.ignored;
-    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return KeyEventResult.ignored;
-    if (_editingText) return KeyEventResult.ignored;
-    final key = event.logicalKey;
-    if (key == LogicalKeyboardKey.space) {
-      if (_live || _starting) {
-        _stop();
-      } else {
-        _start();
-      }
-    } else if (key == LogicalKeyboardKey.keyM) {
-      _toggleMute();
-    } else if (key == LogicalKeyboardKey.keyR) {
-      _hotkeyRecord();
-    } else if (key == LogicalKeyboardKey.keyF) {
-      _flip();
-    } else {
-      final n = _sceneNumber(key);
-      if (n == null || n > _scenes.length) return KeyEventResult.ignored;
-      _applyScene(_scenes[n - 1]);
-    }
-    return KeyEventResult.handled;
-  }
-
   void _toggleMute() {
     setState(() => _muted = !_muted);
     OpenObsStream.setAudioMute(_muted);
     _saveSettings();
-  }
-
-  void _hotkeyRecord() {
-    if (_live) {
-      _togglePause();
-      return;
-    }
-    _setCaptureMode(_record ? 'live' : (_captureMode == 'live' ? 'both' : 'record'));
   }
 
   /// Switches between record-only, live-only and live-while-recording.
@@ -2128,10 +2065,7 @@ class _StudioScreenState extends State<StudioScreen> {
           ),
         ],
       ),
-      body: Focus(
-        autofocus: true,
-        onKeyEvent: _onHotkey,
-        child: switch (_tab) {
+      body: switch (_tab) {
           1 => _recordingsBody(context),
           2 => _settingsBody(context),
           _ => DecoratedBox(
@@ -2166,7 +2100,6 @@ class _StudioScreenState extends State<StudioScreen> {
           ),
         ),
         },
-      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         height: 68,
@@ -2696,39 +2629,6 @@ class _StudioScreenState extends State<StudioScreen> {
     );
   }
 
-  Widget _hotkeyRow(BuildContext context, String keys, String label) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          Container(
-            width: 52,
-            padding: const EdgeInsets.symmetric(vertical: 3),
-            decoration: BoxDecoration(
-              color: Theme.of(context).brightness == Brightness.dark ? kObsidianCard : const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: _cardBorder(context)),
-            ),
-            child: Text(
-              keys,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                fontFamily: 'monospace',
-                color: _effectiveAccent,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(label, style: TextStyle(fontSize: 12, color: _hint(context))),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _scenesRow(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
@@ -2821,7 +2721,7 @@ class _StudioScreenState extends State<StudioScreen> {
   ];
 
   static const _settingsSubtitles = [
-    'Hotkey, update',
+    'Update',
     'Kamera, resolusi, FPS, HUD',
     'Mic, bitrate, noise, VU',
     'URL, bitrate adaptif, reconnect',
@@ -3836,32 +3736,6 @@ class _StudioScreenState extends State<StudioScreen> {
 
   List<Widget> _generalSettings(BuildContext context) {
     return [
-      const _SectionHeader(title: 'Hotkey', icon: Icons.keyboard_rounded),
-      const SizedBox(height: 8),
-      _SettingsCard(
-        children: [
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Aktifkan Hotkey', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            subtitle: Text(
-              'Shortcut keyboard hardware, diabaikan saat mengetik atau dialog terbuka',
-              style: TextStyle(fontSize: 11, color: _hint(context)),
-            ),
-            value: _hotkeys,
-            onChanged: (v) => setState(() {
-              _hotkeys = v;
-              _saveSettings();
-            }),
-          ),
-          const Divider(),
-          _hotkeyRow(context, 'Space', 'Mulai / stop siaran atau rekaman'),
-          _hotkeyRow(context, 'M', 'Mute mikrofon'),
-          _hotkeyRow(context, 'R', 'Rekam on/off'),
-          _hotkeyRow(context, 'F', 'Flip kamera'),
-          _hotkeyRow(context, '1-9', 'Terapkan scene N'),
-        ],
-      ),
-      const SizedBox(height: 20),
       const _SectionHeader(title: 'Update', icon: Icons.system_update_rounded),
       const SizedBox(height: 8),
       _SettingsCard(
