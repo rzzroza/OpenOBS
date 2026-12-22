@@ -1254,7 +1254,7 @@ class _StudioScreenState extends State<StudioScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Hentikan siaraman?'),
+        title: const Text('Hentikan siaran?'),
         content: const Text('Siaran dan rekaman akan berhenti.'),
         actions: [
           TextButton(
