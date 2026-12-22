@@ -384,7 +384,7 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _autoSplitRecording = true;
   bool _internalAudio = false;
   bool _mirror = false;
-  bool _adaptiveBitrate = false;
+  bool _hideStreamKey = true;
   bool _reconnect = true;
   int _countdownSeconds = 3;
   bool _lockLandscape = false;
@@ -3181,13 +3181,19 @@ class _StudioScreenState extends State<StudioScreen> {
           TextField(
             controller: _url,
             keyboardType: TextInputType.url,
+            obscureText: _hideStreamKey,
             onChanged: (_) => setState(() {}),
             style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'URL Server / Stream Key',
               hintText: 'rtmp://live.twitch.tv/app/...',
               helperText: 'Dukung RTMP, RTMPS, SRT, RTSP. Kosongkan untuk rekam lokal saja.',
               helperMaxLines: 2,
+              suffixIcon: IconButton(
+                tooltip: _hideStreamKey ? 'Tampilkan stream key' : 'Sembunyikan stream key',
+                icon: Icon(_hideStreamKey ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 20),
+                onPressed: () => setState(() => _hideStreamKey = !_hideStreamKey),
+              ),
             ),
           ),
           const SizedBox(height: 10),
