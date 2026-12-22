@@ -2408,7 +2408,12 @@ class _StudioScreenState extends State<StudioScreen> {
   Widget _vuMeter(BuildContext context) {
     return RepaintBoundary(
       key: const Key('vuMeter'),
-      child: ValueListenableBuilder<int>(
+      child: Semantics(
+        // Bar berubah tiap frame; jangan umumkan ke pembaca layar.
+        container: true,
+        excludeSemantics: true,
+        label: 'Level mikrofon',
+        child: ValueListenableBuilder<int>(
         valueListenable: _level,
         builder: (context, level, _) {
           final pct = level.clamp(0, 100);
@@ -2429,6 +2434,7 @@ class _StudioScreenState extends State<StudioScreen> {
             ),
           );
         },
+      ),
       ),
     );
   }
