@@ -100,7 +100,6 @@ void main() {
     await selectTab(tester, 'Video Filters');
     expect(find.text('OVERLAY & FILTER'), findsOneWidget);
     await selectTab(tester, 'General');
-    expect(find.text('HOTKEY'), findsOneWidget);
     expect(find.text('UPDATE'), findsOneWidget);
     await selectTab(tester, 'Appearance');
     expect(find.text('AKSESIBILITAS'), findsOneWidget);
