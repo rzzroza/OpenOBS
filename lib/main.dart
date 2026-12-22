@@ -2718,7 +2718,7 @@ class _StudioScreenState extends State<StudioScreen> {
     ('Umum', Icons.folder_rounded),
     ('Kualitas Video', Icons.videocam_rounded),
     ('Audio', Icons.mic_rounded),
-    ('Streaming / RTMP', Icons.output_rounded),
+    ('Siaran / RTMP', Icons.output_rounded),
     ('Perekaman', Icons.insert_drive_file_rounded),
     ('Filter Video', Icons.layers_rounded),
     ('Manajemen Scene', Icons.folder_special_rounded),
@@ -2839,7 +2839,7 @@ class _StudioScreenState extends State<StudioScreen> {
 
   List<Widget> _sceneSettings(BuildContext context) {
     return [
-      const _SectionHeader(title: 'Scene Management', icon: Icons.folder_special_rounded),
+      const _SectionHeader(title: 'Manajemen Scene', icon: Icons.folder_special_rounded),
       const SizedBox(height: 8),
       _SettingsCard(
         children: [
