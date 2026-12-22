@@ -385,6 +385,7 @@ class _StudioScreenState extends State<StudioScreen> {
   bool _internalAudio = false;
   bool _mirror = false;
   bool _hideStreamKey = true;
+  bool _adaptiveBitrate = false;
   bool _reconnect = true;
   int _countdownSeconds = 3;
   bool _lockLandscape = false;
