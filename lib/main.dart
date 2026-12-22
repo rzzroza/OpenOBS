@@ -695,7 +695,7 @@ class _StudioScreenState extends State<StudioScreen> {
     if (!mounted) return;
     setState(() {
       _checkingUpdate = true;
-      _updateStatus = 'Memeriksa update dari server...';
+      _updateStatus = 'Memeriksa pembaruan dari server...';
     });
     if (!silent && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -734,11 +734,11 @@ class _StudioScreenState extends State<StudioScreen> {
     if (!mounted) return;
     final remote = (info?['build'] as num?)?.toInt() ?? 0;
     final status = info == null
-        ? 'Gagal memeriksa update: tidak bisa menghubungi server. Periksa koneksi internet.'
+        ? 'Gagal memeriksa pembaruan: tidak bisa menghubungi server. Periksa koneksi internet.'
         : remote <= 0
-            ? 'Manifest update tidak valid (build server: $remote).'
+            ? 'Manifest pembaruan tidak valid (server build: $remote).'
             : remote > _appBuildNumber
-                ? 'Update tersedia: server build $remote, terpasang build $_appBuildNumber.'
+                ? 'Pembaruan tersedia: server build $remote, terpasang build $_appBuildNumber.'
                 : 'Sudah versi terbaru: build $_appBuildNumber (server build $remote).';
     setState(() {
       _checkingUpdate = false;
@@ -768,7 +768,7 @@ class _StudioScreenState extends State<StudioScreen> {
           'Terpasang: Build $_appBuildNumber\n'
           'Terbaru: Build $build\n'
           'Sumber: GitHub release latest-apk\n'
-          'File: openobs-$build.apk\n\n'
+          'Berkas: openobs-$build.apk\n\n'
           'Tekan "Unduh Sekarang" untuk mulai mengunduh. Progress akan ditampilkan.',
         ),
         actions: [
@@ -814,7 +814,7 @@ class _StudioScreenState extends State<StudioScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      p < 0 ? 'Progress: menunggu data...' : 'Progress: $p%',
+                      p < 0 ? 'Progres: menunggu data...' : 'Progres: $p%',
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                     ),
                   ],
@@ -827,7 +827,7 @@ class _StudioScreenState extends State<StudioScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Sumber: GitHub latest-apk\nFile: openobs-$build.apk',
+                'Sumber: GitHub latest-apk\nBerkas: openobs-$build.apk',
                 style: TextStyle(fontSize: 11, color: _hint(context)),
               ),
               const SizedBox(height: 8),
@@ -872,18 +872,18 @@ class _StudioScreenState extends State<StudioScreen> {
 
     setState(() => _updateStatus = 'Unduhan selesai: $path. Membuka installer...');
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Unduhan selesai. Membuka installer APK (build $build)...')),
+      SnackBar(content: Text('Unduhan selesai. Membuka pemasang APK (build $build)...')),
     );
 
     final ok = await OpenObsStream.installApk(path);
     if (!mounted) return;
     setState(() => _updateStatus = ok
         ? 'APK build $build berhasil diunduh. Ikuti dialog pemasangan Android untuk menyelesaikan update.'
-        : 'APK sudah diunduh ($path), tetapi installer tidak bisa dibuka. Aktifkan izin "Instal aplikasi tidak dikenal" untuk OpenOBS, lalu coba lagi.');
+        : 'APK sudah diunduh ($path), tetapi pemasang tidak bisa dibuka. Aktifkan izin "Instal aplikasi tidak dikenal" untuk OpenOBS, lalu coba lagi.');
     if (!ok) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Installer gagal dibuka. APK tersimpan di: $path. Aktifkan izin instal dari sumber ini.'),
+          content: Text('Pemasang gagal dibuka. APK tersimpan di: $path. Aktifkan izin instal dari sumber ini.'),
           duration: const Duration(seconds: 6),
         ),
       );
@@ -1127,14 +1127,14 @@ class _StudioScreenState extends State<StudioScreen> {
     'brightness': 'Kecerahan',
     'contrast': 'Kontras',
     'saturation': 'Saturasi',
-    'exposure': 'Exposure',
+    'exposure': 'Eksposur',
     'gamma': 'Gamma',
     'sepia': 'Sepia',
     'grayscale': 'Hitam Putih',
     'negative': 'Negatif',
     'cartoon': 'Kartun',
     'pixelated': 'Piksel',
-    'blur': 'Blur',
+    'blur': 'Buram',
     'sharpness': 'Ketajaman',
   };
 
@@ -1143,7 +1143,7 @@ class _StudioScreenState extends State<StudioScreen> {
     final wantLive = _captureMode != 'record';
     final url = wantLive ? _target : '';
     if (wantLive && url.isEmpty) {
-      setState(() => _status = 'Mode Live butuh URL RTMP yang valid');
+      setState(() => _status = 'Mode siaran butuh URL RTMP yang valid');
       return;
     }
     final urlError = streamUrlError(url);
@@ -1340,7 +1340,7 @@ class _StudioScreenState extends State<StudioScreen> {
     final ok = await OpenObsStream.flipCamera();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(ok ? 'Kamera dibalik' : 'Gagal / hanya aktif saat kamera live')),
+        SnackBar(content: Text(ok ? 'Kamera dibalik' : 'Gagal / hanya aktif saat kamera menyala')),
       );
     }
   }
@@ -1356,7 +1356,7 @@ class _StudioScreenState extends State<StudioScreen> {
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Screenshot tersimpan: ${path.split('/').last}'),
+        content: Text('Tangkapan layar tersimpan: ${path.split('/').last}'),
         action: SnackBarAction(
           label: 'Bagikan',
           onPressed: () => OpenObsStream.shareRecording(path),
@@ -2051,7 +2051,7 @@ class _StudioScreenState extends State<StudioScreen> {
           _connectionIndicator(),
           const SizedBox(width: 10),
           IconButton(
-            tooltip: 'Cek Update',
+            tooltip: 'Periksa Pembaruan',
             icon: _checkingUpdate
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.system_update_rounded),
@@ -2180,7 +2180,7 @@ class _StudioScreenState extends State<StudioScreen> {
                       valueListenable: _tick,
                       builder: (context, _, __) => _LiveBadge(
                         text: _fmt(_liveFor),
-                        label: _streamingSession ? 'LIVE' : 'REC',
+                        label: _streamingSession ? 'SIARAN' : 'REKAM',
                         color: _effectiveLiveRed,
                       ),
                     ),
@@ -2231,7 +2231,7 @@ class _StudioScreenState extends State<StudioScreen> {
             _aspectChip(1, '1:1'),
             const Spacer(),
             IconButton(
-              tooltip: 'Panduan safe area',
+              tooltip: 'Panduan Area Aman',
               visualDensity: VisualDensity.compact,
               icon: Icon(
                 _showGuides ? Icons.grid_on_rounded : Icons.grid_off_rounded,
@@ -2325,7 +2325,7 @@ class _StudioScreenState extends State<StudioScreen> {
                 Text('$_fps fps',
                     style: TextStyle(fontSize: _hudFontSize, color: Colors.green)),
                 const SizedBox(width: 6),
-                Text('$_dropped dropped',
+                Text('$_dropped hilang',
                     style: TextStyle(fontSize: _hudFontSize, color: Colors.white70)),
                 const SizedBox(width: 6),
                 Text('${_actualBitrateKbps > 0 ? _actualBitrateKbps : _bitrateKbps} kbps',
@@ -2457,7 +2457,7 @@ class _StudioScreenState extends State<StudioScreen> {
               const Divider(),
               _statRow(context, 'FPS', '$_fps'),
               const Divider(),
-              _statRow(context, 'Dropped Frames', '$_dropped'),
+              _statRow(context, 'Bingkai Hilang', '$_dropped'),
               const Divider(),
               ValueListenableBuilder<int>(
                 valueListenable: _level,
@@ -2508,8 +2508,8 @@ class _StudioScreenState extends State<StudioScreen> {
       runSpacing: 4,
       children: [
         chip('record', 'Rekam'),
-        chip('live', 'Live'),
-        chip('both', 'Live + Rekam'),
+        chip('live', 'Siaran'),
+        chip('both', 'Siaran + Rekam'),
       ],
     );
   }
@@ -2540,7 +2540,7 @@ class _StudioScreenState extends State<StudioScreen> {
                   child: FilledButton.icon(
                     onPressed: _starting && !_live ? () => _stop() : () => _confirmStop(),
                     icon: const Icon(Icons.stop_rounded, size: 20),
-                    label: Text(_starting && !_live ? 'Batal' : 'Stop'),
+                    label: Text(_starting && !_live ? 'Batal' : 'Hentikan'),
                     style: FilledButton.styleFrom(
                       backgroundColor: _effectiveLiveRed.withAlpha(30),
                       foregroundColor: _effectiveLiveRed,
@@ -2555,7 +2555,7 @@ class _StudioScreenState extends State<StudioScreen> {
                     child: OutlinedButton.icon(
                       onPressed: _togglePause,
                       icon: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded, size: 18),
-                      label: Text(_paused ? 'Lanjut' : 'Pause'),
+                      label: Text(_paused ? 'Lanjut' : 'Jeda'),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_rCtl)),
@@ -2572,8 +2572,8 @@ class _StudioScreenState extends State<StudioScreen> {
                 onPressed: _start,
                 icon: const Icon(Icons.fiber_manual_record, size: 18),
                 label: Text(switch (_captureMode) {
-                  'live' => 'Mulai Live',
-                  'both' => 'Mulai Live + Rekam',
+                  'live' => 'Mulai Siaran',
+                  'both' => 'Mulai Siaran + Rekam',
                   _ => 'Mulai Rekam',
                 }),
                 style: FilledButton.styleFrom(
@@ -2613,7 +2613,7 @@ class _StudioScreenState extends State<StudioScreen> {
   Widget _quickRow() {
     return Row(
       children: [
-        _quickAction(Icons.cameraswitch_rounded, 'Flip', _flip),
+        _quickAction(Icons.cameraswitch_rounded, 'Balik', _flip),
         const SizedBox(width: 8),
         _quickAction(Icons.photo_camera_rounded, 'Foto', _screenshot),
         const SizedBox(width: 8),
@@ -2715,28 +2715,28 @@ class _StudioScreenState extends State<StudioScreen> {
   }
 
   static final _settingsTabs = [
-    ('General', Icons.folder_rounded),
-    ('Video Quality', Icons.videocam_rounded),
+    ('Umum', Icons.folder_rounded),
+    ('Kualitas Video', Icons.videocam_rounded),
     ('Audio', Icons.mic_rounded),
     ('Streaming / RTMP', Icons.output_rounded),
-    ('Recording', Icons.insert_drive_file_rounded),
-    ('Video Filters', Icons.layers_rounded),
-    ('Scene Management', Icons.folder_special_rounded),
-    ('Appearance', Icons.palette_rounded),
-    ('Performance', Icons.settings_rounded),
-    ('Advanced', Icons.more_rounded),
+    ('Perekaman', Icons.insert_drive_file_rounded),
+    ('Filter Video', Icons.layers_rounded),
+    ('Manajemen Scene', Icons.folder_special_rounded),
+    ('Tampilan', Icons.palette_rounded),
+    ('Performa', Icons.settings_rounded),
+    ('Lanjutan', Icons.more_rounded),
   ];
 
   static const _settingsSubtitles = [
-    'Update',
+    'Pembaruan aplikasi',
     'Kamera, resolusi, FPS, HUD',
-    'Mic, bitrate, noise, VU',
-    'URL, bitrate adaptif, reconnect',
-    'Format, nama file, path',
+    'Mikrofon, bitrate, noise, VU',
+    'URL, bitrate adaptif, sambung ulang',
+    'Format, nama file, direktori',
     'Overlay, filter, watermark',
-    'Apply, rename, hapus',
-    'Tema, aksen, teks',
-    'Mode performa, countdown',
+    'Terapkan, ganti nama, hapus',
+    'Tema, aksen, skala teks',
+    'Mode performa, hitung mundur',
     'Tentang, panduan, bantuan',
   ];
 
@@ -2896,7 +2896,7 @@ class _StudioScreenState extends State<StudioScreen> {
         children: [
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Rekam Layar (Screen Capture)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            title: const Text('Rekam Layar', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
             subtitle: Text('Siarkan layar HP alih-alih kamera depan/belakang', style: TextStyle(fontSize: 11, color: _hint(context))),
             value: _screen,
             onChanged: (v) => setState(() {
@@ -2918,7 +2918,7 @@ class _StudioScreenState extends State<StudioScreen> {
           const Divider(),
           Row(
             children: [
-              const Expanded(child: Text('Hardware Encoder', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
+              const Expanded(child: Text('Encoder Perangkat Keras', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
               DropdownButton<String>(
                 value: _encoderType,
                 underline: const SizedBox.shrink(),
@@ -2966,8 +2966,8 @@ class _StudioScreenState extends State<StudioScreen> {
           const Divider(),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Game Booster (DND otomatis)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            subtitle: Text('Blokir notifikasi saat live/rekam game', style: TextStyle(fontSize: 11, color: _hint(context))),
+            title: const Text('Penguat Game (Jangan Ganggu otomatis)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            subtitle: Text('Blokir notifikasi saat siaran/rekam game', style: TextStyle(fontSize: 11, color: _hint(context))),
             value: _gameBoosterDND,
             onChanged: (v) => setState(() {
               _gameBoosterDND = v;
@@ -2977,8 +2977,8 @@ class _StudioScreenState extends State<StudioScreen> {
           const Divider(),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Auto-Split Rekaman', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            subtitle: Text('Pecah file tiap 30 menit agar tidak corrupt', style: TextStyle(fontSize: 11, color: _hint(context))),
+            title: const Text('Pecah Rekaman Otomatis', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            subtitle: Text('Pecah berkas tiap 30 menit agar tidak rusak', style: TextStyle(fontSize: 11, color: _hint(context))),
             value: _autoSplitRecording,
             onChanged: (v) => setState(() {
               _autoSplitRecording = v;
@@ -2988,7 +2988,7 @@ class _StudioScreenState extends State<StudioScreen> {
           const Divider(),
           Row(
             children: [
-              const Expanded(child: Text('Frame Rate (FPS)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
+              const Expanded(child: Text('Laju Bingkai (FPS)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
               DropdownButton<int>(
                 value: _videoFps,
                 underline: const SizedBox.shrink(),
@@ -3012,8 +3012,8 @@ class _StudioScreenState extends State<StudioScreen> {
           const Divider(),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Mirror Preview Kamera', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-            subtitle: Text('Cerminkan tampilan preview (hasil akhir tetap normal)', style: TextStyle(fontSize: 11, color: _hint(context))),
+            title: const Text('Cermin Pratinjau Kamera', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            subtitle: Text('Cerminkan tampilan pratinjau (hasil akhir tetap normal)', style: TextStyle(fontSize: 11, color: _hint(context))),
             value: _mirror,
             onChanged: (v) {
               setState(() => _mirror = v);
@@ -3024,7 +3024,7 @@ class _StudioScreenState extends State<StudioScreen> {
           const Divider(),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Kunci Posisi Landscape', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            title: const Text('Kunci Posisi Lanskap', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
             value: _lockLandscape,
             onChanged: (v) => setState(() {
               _lockLandscape = v;
@@ -3035,7 +3035,7 @@ class _StudioScreenState extends State<StudioScreen> {
           // HUD Settings card
           _SettingsCard(
             children: [
-              const Text('Telemetry HUD', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+              const Text('HUD Telemetri', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
               const Divider(),
               Row(
                 children: [
@@ -3126,7 +3126,7 @@ class _StudioScreenState extends State<StudioScreen> {
           const SizedBox(height: 8),
           Row(
             children: [
-              const Expanded(child: Text('Kualitas Resolusi', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
+              const Expanded(child: Text('Resolusi', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
               DropdownButton<QualityPreset>(
                 value: _quality,
                 underline: const SizedBox.shrink(),
@@ -3175,7 +3175,7 @@ class _StudioScreenState extends State<StudioScreen> {
 
   List<Widget> _streamSettings(BuildContext context) {
     return [
-      const _SectionHeader(title: 'Output', icon: Icons.output_rounded),
+      const _SectionHeader(title: 'Keluaran', icon: Icons.output_rounded),
       const SizedBox(height: 8),
       _SettingsCard(
         children: [
@@ -3228,7 +3228,7 @@ class _StudioScreenState extends State<StudioScreen> {
           const Divider(),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Auto-Reconnect', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            title: const Text('Sambung Ulang Otomatis', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
             subtitle: Text('Otomatis coba sambung ulang 3x jika terputus', style: TextStyle(fontSize: 11, color: _hint(context))),
             value: _reconnect,
             onChanged: (v) => setState(() {
@@ -3299,7 +3299,7 @@ class _StudioScreenState extends State<StudioScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Preview: ${_recordingFileName(_filenamePattern.text, DateTime.now())}',
+            'Pratinjau: ${_recordingFileName(_filenamePattern.text, DateTime.now())}',
             key: const Key('filenamePreview'),
             style: TextStyle(fontSize: 11, fontFamily: 'monospace', color: _hint(context)),
           ),
@@ -3315,18 +3315,18 @@ class _StudioScreenState extends State<StudioScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Path: $_recordPath',
+                      'Lokasi: $_recordPath',
                       style: TextStyle(fontSize: 10, color: _hint(context), fontFamily: 'monospace'),
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Salin path',
+                    tooltip: 'Salin Lokasi',
                     visualDensity: VisualDensity.compact,
                     icon: Icon(Icons.copy_rounded, size: 14, color: _hint(context)),
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: _recordPath));
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Path disalin')),
+                        const SnackBar(content: Text('Lokasi disalin')),
                       );
                     },
                   ),
@@ -3347,7 +3347,7 @@ class _StudioScreenState extends State<StudioScreen> {
         children: [
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Peredam Bising & Echo (DSP)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            title: const Text('Peredam Bising & Gema (DSP)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
             subtitle: Text('Pembersih suara mikrofon bawaan', style: TextStyle(fontSize: 11, color: _hint(context))),
             value: _filters,
             onChanged: (v) => setState(() {
@@ -3456,7 +3456,7 @@ class _StudioScreenState extends State<StudioScreen> {
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Noise Suppressor', style: TextStyle(fontSize: 14)),
+            title: const Text('Penekan Bising', style: TextStyle(fontSize: 14)),
             subtitle: Text('Kurangi suara latar', style: TextStyle(fontSize: 11, color: _hint(context))),
             value: _noiseSuppressor,
             onChanged: _live
@@ -3468,7 +3468,7 @@ class _StudioScreenState extends State<StudioScreen> {
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Echo Canceler', style: TextStyle(fontSize: 14)),
+            title: const Text('Penghapus Gema', style: TextStyle(fontSize: 14)),
             subtitle: Text('Kurangi gema dari speaker', style: TextStyle(fontSize: 11, color: _hint(context))),
             value: _echoCanceler,
             onChanged: _live
@@ -3629,7 +3629,7 @@ class _StudioScreenState extends State<StudioScreen> {
                   final ok = await OpenObsStream.pickChroma();
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(ok ? 'Green screen background dipilih' : 'Batal / gagal')),
+                      SnackBar(content: Text(ok ? 'Latar layar hijau dipilih' : 'Batal / gagal')),
                     );
                   }
                 },
@@ -3749,13 +3749,13 @@ class _StudioScreenState extends State<StudioScreen> {
 
   List<Widget> _generalSettings(BuildContext context) {
     return [
-      const _SectionHeader(title: 'Update', icon: Icons.system_update_rounded),
+      const _SectionHeader(title: 'Pembaruan', icon: Icons.system_update_rounded),
       const SizedBox(height: 8),
       _SettingsCard(
         children: [
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Cek Update Otomatis', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+            title: const Text('Periksa Pembaruan Otomatis', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
             subtitle: Text(
               'Versi terpasang: v$_appVersion (build $_appBuildNumber)',
               style: TextStyle(fontSize: 11, color: _hint(context)),
@@ -3792,7 +3792,7 @@ class _StudioScreenState extends State<StudioScreen> {
                   ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.refresh_rounded, size: 18),
               label: Text(
-                _checkingUpdate ? 'Memeriksa...' : 'Cek Update Sekarang',
+                _checkingUpdate ? 'Memeriksa...' : 'Periksa Pembaruan Sekarang',
                 style: const TextStyle(fontSize: 12),
               ),
             ),
@@ -3944,7 +3944,7 @@ class _StudioScreenState extends State<StudioScreen> {
           Row(
             children: [
               const Expanded(
-                child: Text('Countdown Mulai', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+                child: Text('Hitung Mundur Mulai', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
               ),
               Text(
                 _countdownSeconds == 0 ? 'Nonaktif' : '$_countdownSeconds detik',
@@ -3963,7 +3963,7 @@ class _StudioScreenState extends State<StudioScreen> {
             onChangeEnd: (_) => _saveSettings(),
           ),
           Text(
-            'Hitung mundur sebelum live/rekam dimulai. 0 = langsung mulai.',
+            'Hitung mundur sebelum siaran/rekaman dimulai. 0 = langsung mulai.',
             style: TextStyle(fontSize: 11, color: _hint(context)),
           ),
         ],
@@ -3978,7 +3978,7 @@ class _StudioScreenState extends State<StudioScreen> {
       _SettingsCard(
         children: [
           Text(
-            'OpenOBS Mobile v$_appVersion\nStudio Live Streaming & Rekaman Seluler mirip OBS Studio.',
+            'OpenOBS Mobile v$_appVersion\nStudio Siaran Langsung & Rekaman Seluler mirip OBS Studio.',
             style: TextStyle(fontSize: 13, color: _hint(context)),
           ),
           const SizedBox(height: 8),
@@ -4087,7 +4087,7 @@ class _SettingsCard extends StatelessWidget {
 }
 
 class _LiveBadge extends StatelessWidget {
-  const _LiveBadge({required this.text, this.label = 'LIVE', required this.color});
+  const _LiveBadge({required this.text, this.label = 'SIARAN', required this.color});
 
   final String text;
   final String label;

@@ -58,23 +58,23 @@ void main() {
     expect(find.text('OpenOBS'), findsOneWidget);
     // Idle: only the primary CTA is visible; Stop appears once running.
     expect(find.text('Mulai Rekam'), findsOneWidget);
-    expect(find.text('Stop'), findsNothing);
+    expect(find.text('Hentikan'), findsNothing);
     expect(find.text('16:9'), findsOneWidget);
 
     // Advanced settings are collapsed by default.
-    expect(find.text('Rekam Layar (Screen Capture)'), findsNothing);
+    expect(find.text('Rekam Layar'), findsNothing);
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
 
-    await selectTab(tester, 'Video Quality');
-    expect(find.text('Rekam Layar (Screen Capture)'), findsOneWidget);
-    await selectTab(tester, 'Streaming / RTMP');
+    await selectTab(tester, 'Kualitas Video');
+    expect(find.text('Rekam Layar'), findsOneWidget);
+    await selectTab(tester, 'Siaran / RTMP');
     expect(find.byType(TextField), findsWidgets);
-    await selectTab(tester, 'Recording');
+    await selectTab(tester, 'Perekaman');
     expect(find.text('Simpan Rekaman ke File'), findsOneWidget);
     expect(find.text('Format Rekaman'), findsOneWidget);
     // Video filter card is present even before a stream, with controls off.
-    await selectTab(tester, 'Video Filters');
+    await selectTab(tester, 'Filter Video');
     expect(find.text('OVERLAY & FILTER'), findsOneWidget);
     expect(find.text('Tambah Filter'), findsOneWidget);
   });
@@ -91,22 +91,22 @@ void main() {
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
 
-    await selectTab(tester, 'Video Quality');
+    await selectTab(tester, 'Kualitas Video');
     expect(find.text('VIDEO'), findsOneWidget);
-    await selectTab(tester, 'Streaming / RTMP');
-    expect(find.text('OUTPUT'), findsOneWidget);
+    await selectTab(tester, 'Siaran / RTMP');
+    expect(find.text('KELUARAN'), findsOneWidget);
     await selectTab(tester, 'Audio');
     expect(find.text('AUDIO'), findsOneWidget);
-    await selectTab(tester, 'Video Filters');
+    await selectTab(tester, 'Filter Video');
     expect(find.text('OVERLAY & FILTER'), findsOneWidget);
-    await selectTab(tester, 'General');
-    expect(find.text('UPDATE'), findsOneWidget);
-    await selectTab(tester, 'Appearance');
+    await selectTab(tester, 'Umum');
+    expect(find.text('PEMBARUAN'), findsOneWidget);
+    await selectTab(tester, 'Tampilan');
     expect(find.text('AKSESIBILITAS'), findsOneWidget);
-    await selectTab(tester, 'Performance');
+    await selectTab(tester, 'Performa');
     expect(find.text('PERFORMA'), findsOneWidget);
     expect(find.text('LANJUTAN'), findsOneWidget);
-    await selectTab(tester, 'Advanced');
+    await selectTab(tester, 'Lanjutan');
     expect(find.text('TENTANG'), findsOneWidget);
   });
 
@@ -145,7 +145,7 @@ void main() {
     expect(find.text('Durasi Sesi'), findsOneWidget);
     expect(find.text('Bitrate'), findsOneWidget);
     expect(find.text('FPS'), findsOneWidget);
-    expect(find.text('Dropped Frames'), findsOneWidget);
+    expect(find.text('Bingkai Hilang'), findsOneWidget);
     expect(find.text('Level dB'), findsOneWidget);
 
     // Retry habis: UI jangan tetap "live"; sesi dihentikan otomatis.
@@ -190,7 +190,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
-    await selectTab(tester, 'Video Filters');
+    await selectTab(tester, 'Filter Video');
 
     expect(find.text('FILTER VIDEO'), findsOneWidget);
     // No stream yet: the add menu does not open.
@@ -202,10 +202,10 @@ void main() {
     await closeSettings(tester);
     await tester.tap(find.text('Mulai Rekam'));
     await tester.pumpAndSettle();
-    expect(find.text('Stop'), findsOneWidget);
+    expect(find.text('Hentikan'), findsOneWidget);
 
     await openSettings(tester);
-    await selectTab(tester, 'Video Filters');
+    await selectTab(tester, 'Filter Video');
     await tester.tap(find.text('Tambah Filter'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'Sepia'));
@@ -228,7 +228,7 @@ void main() {
     expect(find.widgetWithText(InputChip, 'Sepia'), findsNothing);
 
     await closeSettings(tester);
-    await tester.tap(find.text('Stop'));
+    await tester.tap(find.text('Hentikan'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Hentikan'));
     await tester.pumpAndSettle();
@@ -257,7 +257,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
-    await selectTab(tester, 'Streaming / RTMP');
+    await selectTab(tester, 'Siaran / RTMP');
 
     expect(find.text('Bitrate Adaptif'), findsOneWidget);
     await tester.tap(find.text('Bitrate Adaptif'));
@@ -303,8 +303,8 @@ void main() {
     await tester.tap(find.text('Mulai Rekam'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Pause'), findsOneWidget);
-    await tester.tap(find.text('Pause'));
+    expect(find.text('Jeda'), findsOneWidget);
+    await tester.tap(find.text('Jeda'));
     await tester.pumpAndSettle();
     expect(sent('pauseRecording'), isTrue);
     expect(find.text('Lanjut'), findsOneWidget);
@@ -312,7 +312,7 @@ void main() {
     await tester.tap(find.text('Lanjut'));
     await tester.pumpAndSettle();
     expect(sent('resumeRecording'), isTrue);
-    expect(find.text('Pause'), findsOneWidget);
+    expect(find.text('Jeda'), findsOneWidget);
   });
 
   testWidgets('recording format dropdown calls setRecordingFormat', (tester) async {
@@ -340,7 +340,7 @@ void main() {
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
 
-    await selectTab(tester, 'Recording');
+    await selectTab(tester, 'Perekaman');
     await tester.tap(find.text('MP4'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('WebM').last);
@@ -426,7 +426,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // No recording started, pause button should not be present
-    expect(find.text('Pause'), findsNothing);
+    expect(find.text('Jeda'), findsNothing);
     expect(find.text('Mulai Rekam'), findsOneWidget);
     // Ensure no pauseRecording method is sent
     expect(sent('pauseRecording'), isFalse);
@@ -506,16 +506,16 @@ void main() {
     await tester.pumpAndSettle();
 
     // Atur nilai khas: teks overlay + mirror.
-    await selectTab(tester, 'Video Filters');
+    await selectTab(tester, 'Filter Video');
     final overlayField = find.byType(TextField).last;
     await tester.enterText(overlayField, 'Halo scene');
     await tester.tap(find.text('Pasang'));
     await tester.pumpAndSettle();
-    await selectTab(tester, 'Video Quality');
-    await tester.tap(find.text('Mirror Preview Kamera'));
+    await selectTab(tester, 'Kualitas Video');
+    await tester.tap(find.text('Cermin Pratinjau Kamera'));
     await tester.pumpAndSettle();
     SwitchListTile mirrorTile() => tester.widget<SwitchListTile>(
-          find.widgetWithText(SwitchListTile, 'Mirror Preview Kamera'),
+          find.widgetWithText(SwitchListTile, 'Cermin Pratinjau Kamera'),
         );
     expect(mirrorTile().value, isTrue);
 
@@ -530,12 +530,12 @@ void main() {
 
     // Ubah nilai.
     await openSettings(tester);
-    await selectTab(tester, 'Video Filters');
+    await selectTab(tester, 'Filter Video');
     await tester.enterText(overlayField, 'Teks lain');
     await tester.tap(find.text('Pasang'));
     await tester.pumpAndSettle();
-    await selectTab(tester, 'Video Quality');
-    await tester.tap(find.text('Mirror Preview Kamera'));
+    await selectTab(tester, 'Kualitas Video');
+    await tester.tap(find.text('Cermin Pratinjau Kamera'));
     await tester.pumpAndSettle();
     expect(mirrorTile().value, isFalse);
 
@@ -544,9 +544,9 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, 'Scene Tes'));
     await tester.pumpAndSettle();
     await openSettings(tester);
-    await selectTab(tester, 'Video Quality');
+    await selectTab(tester, 'Kualitas Video');
     expect(mirrorTile().value, isTrue);
-    await selectTab(tester, 'Video Filters');
+    await selectTab(tester, 'Filter Video');
     expect(tester.widget<TextField>(overlayField).controller!.text, 'Halo scene');
     await closeSettings(tester);
     expect(
@@ -568,10 +568,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
-    await selectTab(tester, 'General');
-    await tester.ensureVisible(find.text('Cek Update Otomatis'));
+    await selectTab(tester, 'Umum');
+    await tester.ensureVisible(find.text('Periksa Pembaruan Otomatis'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Cek Update Otomatis'));
+    await tester.tap(find.text('Periksa Pembaruan Otomatis'));
     await tester.pumpAndSettle();
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('autoUpdateCheck'), isFalse);
@@ -644,8 +644,8 @@ void main() {
     await tester.pumpAndSettle();
     expect((await SharedPreferences.getInstance()).getInt('audioBitrate'), 192);
 
-    expect(find.text('Noise Suppressor'), findsOneWidget);
-    await tester.tap(find.text('Noise Suppressor'));
+    expect(find.text('Penekan Bising'), findsOneWidget);
+    await tester.tap(find.text('Penekan Bising'));
     await tester.pumpAndSettle();
     expect((await SharedPreferences.getInstance()).getBool('noiseSuppressor'), isFalse);
   });
@@ -673,7 +673,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Ganti tema ke Terang.
-    await selectTab(tester, 'Appearance');
+    await selectTab(tester, 'Tampilan');
     await tester.ensureVisible(find.text('Gelap'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Gelap'));
@@ -726,7 +726,7 @@ void main() {
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
 
-    await selectTab(tester, 'Video Filters');
+    await selectTab(tester, 'Filter Video');
     await tester.enterText(find.byType(TextField).last, 'Halo');
     await tester.tap(find.text('Pasang'));
     await tester.pumpAndSettle();
@@ -797,7 +797,7 @@ void main() {
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
 
-    await selectTab(tester, 'Video Filters');
+    await selectTab(tester, 'Filter Video');
     Slider sizeSlider() => tester.widget<Slider>(find.byKey(const Key('textSizeSlider')));
     sizeSlider().onChanged!(48);
     await tester.pump();
@@ -812,7 +812,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await openSettings(tester);
-    await selectTab(tester, 'Video Filters');
+    await selectTab(tester, 'Filter Video');
     // Ubah lagi lalu terapkan scene: nilai lama kembali.
     sizeSlider().onChanged!(60);
     await tester.pump();
@@ -824,7 +824,7 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, 'Overlay Tes'));
     await tester.pumpAndSettle();
     await openSettings(tester);
-    await selectTab(tester, 'Video Filters');
+    await selectTab(tester, 'Filter Video');
     expect(sizeSlider().value, 48);
 
     final prefs = await SharedPreferences.getInstance();
@@ -886,7 +886,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(calls.any((c) => c.method == 'takeScreenshot'), isTrue);
-    expect(find.text('Screenshot tersimpan: OpenOBS_1.png'), findsOneWidget);
+    expect(find.text('Tangkapan layar tersimpan: OpenOBS_1.png'), findsOneWidget);
     expect(find.text('Bagikan'), findsOneWidget);
 
     // Selesaikan snackbar agar tidak ada timer tertinggal.
@@ -915,7 +915,7 @@ void main() {
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
 
-    await selectTab(tester, 'Recording');
+    await selectTab(tester, 'Perekaman');
     final field = find.byKey(const Key('filenamePatternField'));
     expect(field, findsOneWidget);
     String preview() => tester.widget<Text>(find.byKey(const Key('filenamePreview'))).data!;
@@ -923,26 +923,26 @@ void main() {
         '${t.year.toString().padLeft(4, '0')}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
 
     // Default: token waktu dan ekstensi mp4.
-    expect(preview(), matches(RegExp(r'^Preview: openobs_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.mp4$')));
+    expect(preview(), matches(RegExp(r'^Pratinjau: openobs_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.mp4$')));
 
     await tester.enterText(field, 'rapat_%CCYY-%MM-%DD');
     await tester.pump();
-    expect(preview(), 'Preview: rapat_${stamp(DateTime.now())}.mp4');
+    expect(preview(), 'Pratinjau: rapat_${stamp(DateTime.now())}.mp4');
 
     // Karakter path terlarang dibersihkan.
     await tester.enterText(field, 'klip/rapat:final*%CCYY');
     await tester.pump();
-    expect(preview(), 'Preview: klip_rapat_final_${DateTime.now().year}.mp4');
+    expect(preview(), 'Pratinjau: klip_rapat_final_${DateTime.now().year}.mp4');
 
     // Ekstensi tidak digandakan, dan mengikuti format rekaman.
     await tester.enterText(field, 'rapat.mp4');
     await tester.pump();
-    expect(preview(), 'Preview: rapat.mp4');
+    expect(preview(), 'Pratinjau: rapat.mp4');
     await tester.tap(find.text('MP4'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('WebM').last);
     await tester.pumpAndSettle();
-    expect(preview(), 'Preview: rapat.webm');
+    expect(preview(), 'Pratinjau: rapat.webm');
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('filenamePattern'), 'rapat.mp4');
@@ -1140,7 +1140,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
-    await selectTab(tester, 'Streaming / RTMP');
+    await selectTab(tester, 'Siaran / RTMP');
 
     final field = tester.widget<TextField>(
       find.byWidgetPredicate((w) =>
@@ -1181,7 +1181,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
-    await selectTab(tester, 'Streaming / RTMP');
+    await selectTab(tester, 'Siaran / RTMP');
     await tester.tap(find.text('Twitch'));
     await tester.pumpAndSettle();
     final field = tester.widget<TextField>(
@@ -1200,7 +1200,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
-    await selectTab(tester, 'Performance');
+    await selectTab(tester, 'Performa');
     expect(find.text('Mode Performa'), findsOneWidget);
     await tester.tap(find.text('Performa Maksimal'));
     await tester.pumpAndSettle();
@@ -1217,8 +1217,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
-    await selectTab(tester, 'Video Quality');
-    expect(find.text('Hardware Encoder'), findsOneWidget);
+    await selectTab(tester, 'Kualitas Video');
+    expect(find.text('Encoder Perangkat Keras'), findsOneWidget);
     await tester.ensureVisible(find.text('AVC (H.264)'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('AVC (H.264)'));
@@ -1252,7 +1252,7 @@ void main() {
     await tester.tap(find.text('Mulai Rekam'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(FilterChip, 'Hitam Putih'), findsOneWidget);
-    await tester.tap(find.text('Stop'));
+    await tester.tap(find.text('Hentikan'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Hentikan'));
     await tester.pumpAndSettle();
@@ -1267,17 +1267,17 @@ void main() {
     await tester.pumpWidget(const OpenObsApp());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Live'));
+    await tester.tap(find.text('Siaran'));
     await tester.pumpAndSettle();
-    expect(find.text('Mulai Live'), findsOneWidget);
+    expect(find.text('Mulai Siaran'), findsOneWidget);
 
     // Live tanpa URL: mulai ditolak dengan pesan jelas.
-    await tester.tap(find.text('Mulai Live'));
+    await tester.tap(find.text('Mulai Siaran'));
     await tester.pumpAndSettle();
     expect(find.textContaining('butuh URL RTMP'), findsOneWidget);
 
-    await tester.tap(find.text('Live + Rekam'));
+    await tester.tap(find.text('Siaran + Rekam'));
     await tester.pumpAndSettle();
-    expect(find.text('Mulai Live + Rekam'), findsOneWidget);
+    expect(find.text('Mulai Siaran + Rekam'), findsOneWidget);
   });
 }

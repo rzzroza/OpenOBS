@@ -27,8 +27,8 @@ class GuideScreen extends StatelessWidget {
             title: 'TikTok',
             icon: Icons.music_note,
             steps: [
-              'Butuh akses LIVE (menu Live di app TikTok atau TikTok LIVE Studio).',
-              'Mulai sesi live, salin Server URL dan Stream key.',
+              'Butuh akses siaran langsung (menu Live di aplikasi TikTok atau TikTok LIVE Studio).',
+              'Mulai sesi siaran, salin Server URL dan Stream key.',
               'Gabungkan keduanya menjadi satu URL RTMP.',
               'Tempel di kolom RTMP URL, lalu tekan Start.',
             ],
@@ -38,7 +38,7 @@ class GuideScreen extends StatelessWidget {
             icon: Icons.router,
             steps: [
               'Jalankan MediaMTX di laptop yang satu Wi-Fi: mediamtx',
-              'Di app pakai: rtmp://<ip-laptop>:1935/live/test',
+              'Di aplikasi pakai: rtmp://<ip-laptop>:1935/live/test',
               'Tonton hasilnya: ffplay rtmp://<ip-laptop>:1935/live/test',
               'Aman untuk uji tanpa publik.',
             ],
@@ -47,7 +47,7 @@ class GuideScreen extends StatelessWidget {
             child: Padding(
               padding: EdgeInsets.all(12),
               child: Text(
-                'Stream key itu seperti password. Jangan dibagikan ke orang lain.',
+                'Stream key itu seperti kata sandi. Jangan dibagikan ke orang lain.',
               ),
             ),
           ),
