@@ -230,7 +230,7 @@ void main() {
     await closeSettings(tester);
     await tester.tap(find.text('Hentikan'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Hentikan'));
+    await tester.tap(find.text('Ya, Hentikan'));
     await tester.pumpAndSettle();
     expect(find.text('Mulai Rekam'), findsOneWidget);
   });
@@ -1254,7 +1254,7 @@ void main() {
     expect(find.widgetWithText(FilterChip, 'Hitam Putih'), findsOneWidget);
     await tester.tap(find.text('Hentikan'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Hentikan'));
+    await tester.tap(find.text('Ya, Hentikan'));
     await tester.pumpAndSettle();
   });
 

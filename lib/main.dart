@@ -1263,7 +1263,7 @@ class _StudioScreenState extends State<StudioScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Hentikan'),
+            child: const Text('Ya, Hentikan'),
           ),
         ],
       ),
