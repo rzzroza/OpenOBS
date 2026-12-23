@@ -8,6 +8,6 @@ void main() {
 
     expect(find.text('YouTube'), findsOneWidget);
     expect(find.text('TikTok'), findsOneWidget);
-    expect(find.text('Tes lokal (MediaMTX)'), findsOneWidget);
+    expect(find.text('Tes Lokal (MediaMTX)'), findsOneWidget);
   });
 }
