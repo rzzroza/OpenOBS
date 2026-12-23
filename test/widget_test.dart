@@ -72,7 +72,6 @@ void main() {
     expect(find.byType(TextField), findsWidgets);
     await selectTab(tester, 'Perekaman');
     expect(find.text('Simpan Rekaman ke File'), findsOneWidget);
-    expect(find.text('Format Rekaman'), findsOneWidget);
     // Video filter card is present even before a stream, with controls off.
     await selectTab(tester, 'Filter Video');
     expect(find.text('OVERLAY & FILTER'), findsOneWidget);

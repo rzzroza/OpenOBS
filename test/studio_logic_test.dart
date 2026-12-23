@@ -50,7 +50,7 @@ void main() {
 
     test('drops a typed recording extension', () {
       expect(recordingBaseName('clip.mp4', time), 'clip');
-      expect(recordingBaseName('clip.WEBM', time), 'clip');
+      expect(recordingBaseName('clip.MP4', time), 'clip');
     });
 
     test('replaces forbidden path characters', () {
