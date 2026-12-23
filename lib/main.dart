@@ -1554,6 +1554,15 @@ class _StudioScreenState extends State<StudioScreen> {
         }
       }
     });
+    if (encodeChanged) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Kualitas, FPS, codec, dan setelan audio scene berlaku pada sesi berikutnya.',
+          ),
+        ),
+      );
+    }
     if (!_live) {
       setState(() {
         _videoFilters
@@ -1601,15 +1610,6 @@ class _StudioScreenState extends State<StudioScreen> {
       ]);
     } else {
       SystemChrome.setPreferredOrientations(const []);
-    }
-    if (encodeChanged) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Kualitas, FPS, codec, dan setelan audio scene berlaku pada sesi berikutnya.',
-          ),
-        ),
-      );
     }
     _saveSettings();
   }

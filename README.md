@@ -73,7 +73,7 @@ The `android/` host project is generated in CI with `flutter create --org com.op
 lib/                      Flutter app (screens, scene store, main UI)
 packages/openobs_stream/  Native encoder plugin (Kotlin/Android)
 test/                     Unit and widget tests
-docs/                     RTMP guide and UI mockups
+docs/                     Panduan penggunaan & setup server siaran
 scripts/                  A/V drift self-test utilities
 .github/workflows/ci.yml  CI: test → APK → publish latest-apk release
 ```

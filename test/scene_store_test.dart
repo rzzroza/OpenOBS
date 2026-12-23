@@ -23,6 +23,9 @@ void main() {
       'volume': -3,
       'bitrate': 99999,
       'overlayPosition': 'tengah',
+      'quality': 5,
+      'fps': 99,
+      'audioBitrate': 999,
     });
 
     expect(scene.overlayScale, 50);
@@ -33,6 +36,9 @@ void main() {
     expect(scene.volume, 0);
     expect(scene.bitrateKbps, 8000);
     expect(scene.overlayPosition, 'topRight');
+    expect(scene.qualityIndex, 2);
+    expect(scene.fps, 60);
+    expect(scene.audioBitrateKbps, 192);
   });
 
   test('encodeList and decodeList round-trip every field', () {
