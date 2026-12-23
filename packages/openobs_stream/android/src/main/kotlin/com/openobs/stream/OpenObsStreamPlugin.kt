@@ -868,11 +868,11 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             startStats()
             keepScreenOn(true)
             if (recordRequested) startRecording(s, ctx)
-            try {
-                if (url.isNotEmpty() || recordRequested) StreamForegroundService.start(ctx)
-            } catch (_: Exception) {
-                // Foreground service opsional: streaming tetap jalan tanpanya.
-            }
+            // Tidak memulai StreamForegroundService di sesi layar:
+            // ScreenCaptureService sudah foreground service bertipe
+            // mediaProjection (dan mic bila perlu). Tipe kamera di mode layar
+            // membuat Android 14+ melempar SecurityException (izin kamera tidak
+            // diminta) dan mematikan proses aplikasi.
             enableDnd()
             scheduleAutoSplit()
             result.success(true)
