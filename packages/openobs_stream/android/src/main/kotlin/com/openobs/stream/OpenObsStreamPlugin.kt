@@ -85,6 +85,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private var prepared = false
     private var pendingStart: Triple<String, Int, MethodChannel.Result>? = null
     private var mediaProjection: MediaProjection? = null
+    private var projectionCallback: MediaProjection.Callback? = null
     private var pendingScreen: Triple<String, Int, MethodChannel.Result>? = null
     private var isStreaming = false
     private var screenActive = false
@@ -270,9 +271,23 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 }
                 ScreenCaptureService.onProjectionReady = { projection ->
                     mediaProjection = projection
-                    activity?.runOnUiThread {
-                        pendingScreen?.let { p ->
-                            pendingScreen = null
+                    // Android 14 (target SDK 34+) menolak createVirtualDisplay
+                    // bila belum ada MediaProjection.Callback terdaftar
+                    // (IllegalStateException -> proses aplikasi mati).
+                    val callback = object : MediaProjection.Callback() {}
+                    try {
+                        projection.registerCallback(callback, mainHandler)
+                        projectionCallback = callback
+                    } catch (_: Exception) {
+                    }
+                    mainHandler.post {
+                        val p = pendingScreen
+                        pendingScreen = null
+                        if (p == null) {
+                            // Izin batal/berganti saat dialog: jangan tinggalkan
+                            // proyeksi dan service tanpa pemakai.
+                            stopScreenProjection()
+                        } else {
                             startScreenStream(projection, p.first, p.second, p.third)
                         }
                     }
@@ -281,7 +296,14 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                     putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)
                     putExtra(ScreenCaptureService.EXTRA_DATA, data)
                 }
-                ContextCompat.startForegroundService(act, intent)
+                try {
+                    ContextCompat.startForegroundService(act, intent)
+                } catch (e: Exception) {
+                    // Mis. start FGS ditolak sistem: laporkan, jangan crash.
+                    ScreenCaptureService.onProjectionReady = null
+                    pendingScreen = null
+                    pending.third.error("SERVICE_FAILED", e.message, null)
+                }
                 return true
             }
         }
@@ -301,6 +323,8 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        // Finalisasi rekaman dan hentikan proyeksi sebelum engine hilang.
+        stopStreamInternal()
         StreamForegroundService.onStopRequested = null
         channel.setMethodCallHandler(null)
         appContext = null
@@ -590,10 +614,10 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             "installApk" -> installApk(call.argument<String>("path").orEmpty(), result)
             "deviceInfo" -> {
                 val ctx = appContext
-                if (ctx == null) {
+                val am = ctx?.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+                if (ctx == null || am == null) {
                     result.success(null)
                 } else {
-                    val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
                     val mi = android.app.ActivityManager.MemoryInfo()
                     am.getMemoryInfo(mi)
                     result.success(
@@ -787,7 +811,6 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             return
         }
         if (mediaProjection != null) stopScreenProjection()
-        pendingScreen = Triple(url, retries, result)
         val manager = act.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as? MediaProjectionManager
         if (manager == null) {
             result.error("NO_SERVICE", "MediaProjectionManager not available", null)
@@ -1313,6 +1336,13 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
 
     private fun stopScreenProjection() {
         ScreenCaptureService.onProjectionReady = null
+        projectionCallback?.let { cb ->
+            try {
+                mediaProjection?.unregisterCallback(cb)
+            } catch (_: Exception) {
+            }
+        }
+        projectionCallback = null
         try {
             mediaProjection?.stop()
         } catch (_: Exception) {
