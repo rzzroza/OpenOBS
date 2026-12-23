@@ -402,7 +402,6 @@ class _StudioScreenState extends State<StudioScreen> {
   int _countdownLeft = 0;
   String _recordPath = '';
   DateTime? _recordStartedAt;
-  String _recordingFormat = 'mp4';
   bool _paused = false;
   double _chromaSensitivity = 0.8;
   final Set<String> _videoFilters = <String>{};
@@ -491,6 +490,12 @@ class _StudioScreenState extends State<StudioScreen> {
               }
             });
           }
+          // Dihentikan dari notifikasi layanan: samakan state aplikasi.
+          if (status == 'stopped' && (_live || _starting)) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && (_live || _starting)) _stop();
+            });
+          }
         }
       });
     });
@@ -544,10 +549,6 @@ class _StudioScreenState extends State<StudioScreen> {
       _autoUpdateCheck = prefs.getBool('autoUpdateCheck') ?? _autoUpdateCheck;
       _deviceTier = prefs.getString('deviceTier') ?? _deviceTier;
       _chromaSensitivity = prefs.getDouble('chroma') ?? _chromaSensitivity;
-      final savedFormat = prefs.getString('recordFormat');
-      if (savedFormat != null && _formatLabels.containsKey(savedFormat)) {
-        _recordingFormat = savedFormat;
-      }
       final rawScenes = prefs.getString('scenes');
       _scenes = Scene.decodeList(rawScenes);
       // Scene lama menyimpan URL stream (berisi kunci) di prefs biasa: buang.
@@ -643,7 +644,6 @@ class _StudioScreenState extends State<StudioScreen> {
     prefs.setBool('autoUpdateCheck', _autoUpdateCheck);
     prefs.setString('deviceTier', _deviceTier);
     prefs.setDouble('chroma', _chromaSensitivity);
-    prefs.setString('recordFormat', _recordingFormat);
     prefs.setString('scenes', Scene.encodeList(_scenes));
     prefs.setString('smartMode', _smartMode);
     prefs.setString('hudPosition', _hudPosition);
@@ -1112,15 +1112,11 @@ class _StudioScreenState extends State<StudioScreen> {
     return _hint(context);
   }
 
-  static const _formatLabels = <String, String>{
-    'mp4': 'MP4',
-    'webm': 'WebM',
-  };
   static const _defaultFilenamePattern = 'openobs_%CCYY-%MM-%DD_%HH-%mm-%ss';
 
-  /// File name shown in the preview; the format selector supplies the extension.
+  /// File name shown in the preview; MP4 is the only supported container.
   String _recordingFileName(String pattern, DateTime time) =>
-      '${recordingBaseName(pattern, time)}.$_recordingFormat';
+      '${recordingBaseName(pattern, time)}.mp4';
 
   /// Video effect filters offered by the native plugin, with Indonesian labels.
   static const _filterLabels = <String, String>{
@@ -1160,7 +1156,6 @@ class _StudioScreenState extends State<StudioScreen> {
       _paused = false;
     });
     try {
-      await OpenObsStream.setRecordingFormat(_recordingFormat);
       if (_countdownSeconds > 0) {
         for (var i = _countdownSeconds; i > 0; i--) {
           if (!mounted || token != _startToken) return;
@@ -3258,29 +3253,6 @@ class _StudioScreenState extends State<StudioScreen> {
                 : (v) => _setCaptureMode(
                       v ? (_captureMode == 'live' ? 'both' : _captureMode) : 'live',
                     ),
-          ),
-          Row(
-            children: [
-              const Expanded(child: Text('Format Rekaman', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
-              DropdownButton<String>(
-                value: _recordingFormat,
-                underline: const SizedBox.shrink(),
-                dropdownColor: _cardBg(context),
-                items: [
-                  for (final entry in _formatLabels.entries)
-                    DropdownMenuItem(
-                      value: entry.key,
-                      child: Text(entry.value, style: const TextStyle(fontSize: 13)),
-                    ),
-                ],
-                onChanged: (format) {
-                  if (format == null) return;
-                  setState(() => _recordingFormat = format);
-                  OpenObsStream.setRecordingFormat(format);
-                  _saveSettings();
-                },
-              ),
-            ],
           ),
           const SizedBox(height: 10),
           TextField(

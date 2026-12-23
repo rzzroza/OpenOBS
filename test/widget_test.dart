@@ -157,6 +157,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Mulai Rekam'), findsOneWidget);
     expect(find.text('Koneksi habis, siaran dihentikan'), findsOneWidget);
+
+    // Dihentikan dari notifikasi layanan: state aplikasi ikut berhenti.
+    await tester.tap(find.text('Mulai Rekam'));
+    await tester.pumpAndSettle();
+    expect(find.text('STATISTIK'), findsOneWidget);
+    await messenger.handlePlatformMessage(
+      'com.openobs.stream/control',
+      const StandardMethodCodec().encodeMethodCall(const MethodCall('status', 'stopped')),
+      (_) {},
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Mulai Rekam'), findsOneWidget);
   });
 
   testWidgets('video filter card adds, removes and clears filters', (tester) async {
@@ -313,41 +325,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(sent('resumeRecording'), isTrue);
     expect(find.text('Jeda'), findsOneWidget);
-  });
-
-  testWidgets('recording format dropdown calls setRecordingFormat', (tester) async {
-    tester.view.physicalSize = const Size(400, 4000);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
-    SharedPreferences.setMockInitialValues({});
-    final calls = <MethodCall>[];
-    const channel = MethodChannel('com.openobs.stream/control');
-    final messenger = tester.binding.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      calls.add(call);
-      if (call.method == 'listVideoFilters') return <String>[];
-      if (call.method == 'secureLoad') return null;
-      if (call.method == 'secureSave') return true;
-      return true;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
-    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
-
-    await tester.pumpWidget(const OpenObsApp());
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Pengaturan'));
-    await tester.pumpAndSettle();
-
-    await selectTab(tester, 'Perekaman');
-    await tester.tap(find.text('MP4'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('WebM').last);
-    await tester.pumpAndSettle();
-
-    final call = calls.firstWhere((c) => c.method == 'setRecordingFormat');
-    expect((call.arguments as Map)['format'], 'webm');
   });
 
   testWidgets('recordings sheet renames a clip through a dialog', (tester) async {
@@ -934,15 +911,10 @@ void main() {
     await tester.pump();
     expect(preview(), 'Pratinjau: klip_rapat_final_${DateTime.now().year}.mp4');
 
-    // Ekstensi tidak digandakan, dan mengikuti format rekaman.
+    // Ekstensi tidak digandakan.
     await tester.enterText(field, 'rapat.mp4');
     await tester.pump();
     expect(preview(), 'Pratinjau: rapat.mp4');
-    await tester.tap(find.text('MP4'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('WebM').last);
-    await tester.pumpAndSettle();
-    expect(preview(), 'Pratinjau: rapat.webm');
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('filenamePattern'), 'rapat.mp4');

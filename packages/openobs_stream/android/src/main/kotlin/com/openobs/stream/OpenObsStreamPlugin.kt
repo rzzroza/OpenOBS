@@ -47,8 +47,6 @@ import com.pedro.encoder.input.video.CameraHelper
 import com.pedro.encoder.utils.gl.TranslateTo
 import com.pedro.library.base.recording.RecordController
 import com.pedro.library.generic.GenericStream
-import com.pedro.library.util.AndroidMuxerRecordController
-import com.pedro.library.util.AndroidMuxerWebmRecordController
 import com.pedro.library.view.TakePhotoCallback
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
@@ -71,8 +69,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         const val SCREEN_REQUEST_CODE = 4102
         const val OVERLAY_REQUEST_CODE = 4103
         const val CHROMA_REQUEST_CODE = 4104
-        val RECORDING_FORMATS = listOf("mp4", "webm")
-        val RECORDING_EXTS = listOf(".mp4", ".webm")
+        val RECORDING_EXTS = listOf(".mp4")
         // Adaptive bitrate: 20% steps, 300 kbps floor, 30s stable before raising.
         const val BITRATE_FLOOR = 300 * 1024
         const val BITRATE_STEP_MS = 5000L
@@ -144,7 +141,6 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private var lastFps = 0
     private var currentRecordPath = ""
     private var recordingPaused = false
-    private var recordFormat = "mp4"
     private var autoSplitMinutes = 0
     private var gameBoosterDnd = false
     private var previousInterruptionFilter: Int? = null
@@ -330,11 +326,9 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         activityBinding?.removeRequestPermissionsResultListener(permissionListener)
         activityBinding?.removeActivityResultListener(activityResultListener)
         activityBinding = null
-        try {
-            stream?.let { if (it.isStreaming) it.stopStream() }
-        } catch (_: Exception) {
-        }
-        stopScreenProjection()
+        // Finalize any running recording before the engine goes away: an open
+        // muxer leaves an unplayable file behind.
+        stopStreamInternal()
     }
 
     private fun notify(status: String) {
@@ -570,15 +564,6 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                     } catch (e: Exception) {
                         result.error("RESUME_FAILED", e.message, null)
                     }
-                }
-            }
-            "setRecordingFormat" -> {
-                val format = call.argument<String>("format")?.lowercase()
-                if (format != null && format in RECORDING_FORMATS) {
-                    recordFormat = format
-                    result.success(true)
-                } else {
-                    result.success(false)
                 }
             }
             "takeScreenshot" -> takeScreenshot(result)
@@ -1015,21 +1000,18 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         }
     }
 
-    /** Picks the muxer that matches the selected recording format. */
-    private fun createRecordController(format: String): RecordController = when (format) {
-        "webm" -> AndroidMuxerWebmRecordController()
-        else -> AndroidMuxerRecordController()
-    }
-
+    /**
+     * Starts recording on the stream's own record controller. The controller
+     * is created together with the stream and already received the encoder
+     * formats; replacing it here would lose them and leave an empty file.
+     */
     private fun startRecording(s: GenericStream, ctx: Context) {
         recordingPaused = false
         if (s.isRecording) return
         val dir = ctx.getExternalFilesDir(null) ?: ctx.filesDir
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val format = if (recordFormat in RECORDING_FORMATS) recordFormat else "mp4"
-        val path = File(dir, "OpenOBS_$stamp.$format").absolutePath
+        val path = File(dir, "OpenOBS_$stamp.mp4").absolutePath
         try {
-            s.setRecordController(createRecordController(format))
             s.startRecord(path, listener = recordListener)
             currentRecordPath = path
             notify("record: $path")
@@ -1052,7 +1034,6 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     /** MIME type for the player/share sheet, by file extension. */
     private fun mimeFor(path: String): String = when {
         path.endsWith(".png", ignoreCase = true) -> "image/png"
-        path.endsWith(".webm", ignoreCase = true) -> "video/webm"
         else -> "video/mp4"
     }
 

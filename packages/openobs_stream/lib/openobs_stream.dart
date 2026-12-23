@@ -314,13 +314,6 @@ class OpenObsStream {
     return ok ?? false;
   }
 
-  /// Recording container: mp4 (default), webm, flv or ts. The file
-  /// extension follows the format. Invalid formats return false.
-  static Future<bool> setRecordingFormat(String format) async {
-    final ok = await _channel.invokeMethod<bool>('setRecordingFormat', {'format': format});
-    return ok ?? false;
-  }
-
   /// Renames a recording inside the app's recordings folder. Returns the
   /// new absolute path, or null when the name/path is rejected.
   static Future<String?> renameRecording(String path, String newName) async {

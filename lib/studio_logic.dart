@@ -4,7 +4,7 @@
 const streamSchemes = ['rtmp://', 'rtmps://', 'srt://', 'rtsp://', 'udp://'];
 
 /// Recording containers offered by the native plugin.
-const recordingExtensions = ['.mp4', '.webm'];
+const recordingExtensions = ['.mp4'];
 
 /// Returns [raw] trimmed when it parses with a host, else an empty string.
 String streamTarget(String raw) {
