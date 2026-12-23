@@ -44,9 +44,10 @@ ffplay rtmp://<ip-laptop>:1935/live/test   # Tonton hasil siaran
 - **Chroma Key**: Gunakan tombol *Chroma Key* untuk memilih latar belakang warna hijau (green screen) dan sesuaikan slider sensitivitasnya.
 
 ### B. Scene / Preset Manager
-- Atur tata letak, filter, overlay, dan volume sesuai kebutuhan.
+- Setelan scene mencakup tata letak, filter, overlay, volume, orientasi, rekam, kualitas (480p/720p/1080p), FPS, codec (AVC/HEVC), bitrate video, bitrate audio, internal audio, echo canceler, dan noise suppressor.
 - Tekan **Simpan Scene** pada baris scene untuk merekamnya sebagai preset.
 - Ketuk chip scene untuk menerapkannya secara instan tanpa memutus siaran.
+- Overlay, filter, volume, mute, dan bitrate video berlaku saat siaran aktif; kualitas, FPS, codec, dan setelan audio berlaku pada sesi berikutnya.
 - Tekan lama (long-press) pada chip scene untuk mengubah nama atau menghapus scene.
 
 ### C. Kontrol Rekaman & Format MP4

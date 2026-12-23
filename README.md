@@ -18,7 +18,7 @@ Mobile live streaming and recording studio for Android, built with Flutter and a
 - **Adaptive bitrate** — steps down on network instability and restores quality when the connection recovers.
 - **Pro audio controls** — audio bitrate (`64–192 kbps`), noise suppression, acoustic echo cancellation (AEC).
 - **Configurable video** — 720p/1080p, `24`/`30`/`60 FPS`, HEVC on supported hardware.
-- **Scenes, overlay styling, video filters, VU meter** and theme/accent customization.
+- **Scenes, overlay styling, video filters, VU meter, encode settings (quality/FPS/codec/bitrate)** and theme/accent customization.
 - **Obsidian dark theme** designed for quick one-handed adjustments during a broadcast.
 
 ## Pros & Cons
