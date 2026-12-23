@@ -68,7 +68,7 @@ void main() {
 
     await selectTab(tester, 'Kualitas Video');
     expect(find.text('Rekam Layar'), findsOneWidget);
-    await selectTab(tester, 'Siaran / RTMP');
+    await selectTab(tester, 'Siaran / Server');
     expect(find.byType(TextField), findsWidgets);
     await selectTab(tester, 'Perekaman');
     expect(find.text('Simpan Rekaman ke File'), findsOneWidget);
@@ -92,7 +92,7 @@ void main() {
 
     await selectTab(tester, 'Kualitas Video');
     expect(find.text('VIDEO'), findsOneWidget);
-    await selectTab(tester, 'Siaran / RTMP');
+    await selectTab(tester, 'Siaran / Server');
     expect(find.text('KELUARAN'), findsOneWidget);
     await selectTab(tester, 'Audio');
     expect(find.text('AUDIO'), findsOneWidget);
@@ -268,7 +268,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
-    await selectTab(tester, 'Siaran / RTMP');
+    await selectTab(tester, 'Siaran / Server');
 
     expect(find.text('Bitrate Adaptif'), findsOneWidget);
     await tester.tap(find.text('Bitrate Adaptif'));
@@ -1111,7 +1111,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
-    await selectTab(tester, 'Siaran / RTMP');
+    await selectTab(tester, 'Siaran / Server');
 
     final field = tester.widget<TextField>(
       find.byWidgetPredicate((w) =>
@@ -1152,7 +1152,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pengaturan'));
     await tester.pumpAndSettle();
-    await selectTab(tester, 'Siaran / RTMP');
+    await selectTab(tester, 'Siaran / Server');
     await tester.tap(find.text('Twitch'));
     await tester.pumpAndSettle();
     final field = tester.widget<TextField>(
