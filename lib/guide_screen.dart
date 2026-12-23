@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
-/// Langkah-langkah mendapatkan RTMP URL untuk YouTube, TikTok, atau tes lokal.
+/// Panduan menyiapkan URL siaran untuk platform umum dan tes lokal.
 class GuideScreen extends StatelessWidget {
   const GuideScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Panduan RTMP')),
+      appBar: AppBar(title: const Text('Panduan Siaran')),
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: const [
@@ -19,7 +19,7 @@ class GuideScreen extends StatelessWidget {
               'Pilih mode Stream (bukan webcam).',
               'Salin Stream URL dan Stream key.',
               'Gabungkan: Stream URL + "/" + Stream key.',
-              'Tempel di kolom RTMP URL, lalu tekan Start.',
+              'Tempel di kolom URL Server / Stream Key, lalu tekan Mulai.',
               'Tips: set video unlisted/private dulu saat tes.',
             ],
           ),
@@ -27,29 +27,32 @@ class GuideScreen extends StatelessWidget {
             title: 'TikTok',
             icon: Icons.music_note,
             steps: [
-              'Butuh akses siaran langsung (menu Live di aplikasi TikTok atau TikTok LIVE Studio).',
-              'Mulai sesi siaran, salin Server URL dan Stream key.',
-              'Gabungkan keduanya menjadi satu URL RTMP.',
-              'Tempel di kolom RTMP URL, lalu tekan Start.',
+              'Butuh akses siaran langsung (menu Live di aplikasi).',
+              'Ambil Server URL dan Stream Key dari halaman Live Center / RTMP.',
+              'Gabungkan URL + key.',
+              'Tempel di kolom URL Server / Stream Key, lalu tekan Mulai.',
+              'Catatan: akses RTMP TikTok bisa berbeda tiap akun.',
             ],
           ),
           _Guide(
-            title: 'Tes lokal (MediaMTX)',
-            icon: Icons.router,
+            title: 'Tes Lokal (MediaMTX)',
+            icon: Icons.dns,
             steps: [
-              'Jalankan MediaMTX di laptop yang satu Wi-Fi: mediamtx',
+              'Jalankan MediaMTX di laptop/PC: docker run --rm -p 1935:1935 bluenviron/mediamtx',
               'Di aplikasi pakai: rtmp://<ip-laptop>:1935/live/test',
               'Tonton hasilnya: ffplay rtmp://<ip-laptop>:1935/live/test',
-              'Aman untuk uji tanpa publik.',
+              'Pastikan HP dan laptop satu jaringan Wi-Fi.',
             ],
           ),
-          Card(
-            child: Padding(
-              padding: EdgeInsets.all(12),
-              child: Text(
-                'Stream key itu seperti kata sandi. Jangan dibagikan ke orang lain.',
-              ),
-            ),
+          _Guide(
+            title: 'Protokol yang Didukung',
+            icon: Icons.settings_ethernet_rounded,
+            steps: [
+              'RTMP/RTMPS: paling umum untuk YouTube, Twitch, TikTok, dan server RTMP.',
+              'SRT: cocok untuk jaringan kurang stabil (butuh server tujuan SRT).',
+              'RTSP/UDP: untuk target yang mendukung protokol tersebut.',
+              'Jika ragu, gunakan RTMP dari platform tujuan Anda.',
+            ],
           ),
         ],
       ),
@@ -58,22 +61,41 @@ class GuideScreen extends StatelessWidget {
 }
 
 class _Guide extends StatelessWidget {
-  const _Guide({required this.title, required this.icon, required this.steps});
-
   final String title;
   final IconData icon;
   final List<String> steps;
+  const _Guide({required this.title, required this.icon, required this.steps});
 
   @override
   Widget build(BuildContext context) {
     return Card(
-      child: ExpansionTile(
-        leading: Icon(icon),
-        title: Text(title),
-        children: [
-          for (final step in steps)
-            ListTile(dense: true, title: Text(step)),
-        ],
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 8),
+                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (var i = 0; i < steps.length; i++)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${i + 1}. ', style: const TextStyle(fontWeight: FontWeight.w600)),
+                    Expanded(child: Text(steps[i])),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

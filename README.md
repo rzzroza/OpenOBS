@@ -12,13 +12,13 @@ Mobile live streaming and recording studio for Android, built with Flutter and a
 
 ## Features
 
-- **RTMP live streaming** and **local MP4 recording**, simultaneously.
-- **True background streaming** via an Android foreground service (`camera|microphone`, `mediaProjection`) — keeps running when the app is minimized or the screen is locked.
-- **Secure stream storage** — RTMP URLs and stream keys encrypted with AES-GCM backed by the Android Keystore, not plaintext `SharedPreferences`.
+- **Live streaming (RTMP/RTMPS/SRT/RTSP/UDP)** and **local MP4 recording** (stream-only, record-only, or both).
+- **True background streaming/recording** via Android foreground services (`camera|microphone`, `mediaProjection`) — keeps running when the app is minimized or the screen is locked.
+- **Secure stream storage** — server URLs and stream keys encrypted with AES-GCM backed by the Android Keystore, not plaintext `SharedPreferences`.
 - **Adaptive bitrate** — steps down on network instability and restores quality when the connection recovers.
 - **Pro audio controls** — audio bitrate (`64–192 kbps`), noise suppression, acoustic echo cancellation (AEC).
 - **Configurable video** — 720p/1080p, `24`/`30`/`60 FPS`, HEVC on supported hardware.
-- **Scenes, overlay styling, hotkeys, audio mixer** with dB labels, and theme/accent customization.
+- **Scenes, overlay styling, video filters, VU meter** and theme/accent customization.
 - **Obsidian dark theme** designed for quick one-handed adjustments during a broadcast.
 
 ## Pros & Cons
@@ -43,7 +43,7 @@ Grab the latest APK from the [`latest-apk`](https://github.com/rzzroza/OpenOBS/r
 ## Getting started
 
 1. Open **OpenOBS**.
-2. Go to **Pengaturan** and paste your **RTMP URL / stream key** (YouTube Live, TikTok Live, Twitch, …).
+2. Go to **Pengaturan** and paste your **server URL / stream key** (RTMP/RTMPS/SRT/RTSP/UDP, e.g. YouTube Live, TikTok Live, Twitch).
 3. Pick resolution (720p/1080p), FPS (30/60) and audio bitrate.
 4. Return to the main screen and tap **Mulai Siaran** — or enable *Rekam MP4* to record locally at the same time.
 

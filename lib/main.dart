@@ -1520,15 +1520,17 @@ class _StudioScreenState extends State<StudioScreen> {
       _volume = scene.volume;
       _muted = scene.mute;
       _bitrateKbps = scene.bitrateKbps;
-      _record = scene.record;
-      // Sinkronkan mode dengan setelan rekam scene (sumber kebenaran lama).
-      if (_record) {
-        _captureMode = _url.text.trim().isNotEmpty ? 'both' : 'record';
-      } else {
-        _captureMode = _url.text.trim().isNotEmpty ? 'live' : 'record';
-      }
       _lockLandscape = scene.landscape;
       _activeScene = scene.name;
+      if (!_live) {
+        _record = scene.record;
+        // Sinkronkan mode dengan setelan rekam scene (sumber kebenaran lama).
+        if (_record) {
+          _captureMode = _url.text.trim().isNotEmpty ? 'both' : 'record';
+        } else {
+          _captureMode = _url.text.trim().isNotEmpty ? 'live' : 'record';
+        }
+      }
     });
     if (!_live) {
       setState(() {
@@ -1536,6 +1538,14 @@ class _StudioScreenState extends State<StudioScreen> {
           ..clear()
           ..addAll(scene.filters);
       });
+      if (_lockLandscape) {
+        SystemChrome.setPreferredOrientations(const [
+          DeviceOrientation.landscapeLeft,
+          DeviceOrientation.landscapeRight,
+        ]);
+      } else {
+        SystemChrome.setPreferredOrientations(const []);
+      }
       _saveSettings();
       return;
     }
@@ -2053,7 +2063,7 @@ class _StudioScreenState extends State<StudioScreen> {
             onPressed: _checkingUpdate ? null : () => _checkForUpdate(),
           ),
           IconButton(
-            tooltip: 'Panduan RTMP',
+            tooltip: 'Panduan Siaran',
             icon: const Icon(Icons.help_outline_rounded),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const GuideScreen()),
@@ -3983,7 +3993,7 @@ class _StudioScreenState extends State<StudioScreen> {
               MaterialPageRoute(builder: (_) => const GuideScreen()),
             ),
             icon: const Icon(Icons.help_outline_rounded, size: 16),
-            label: const Text('Panduan RTMP & Bantuan', style: TextStyle(fontSize: 12)),
+            label: const Text('Panduan Siaran & Bantuan', style: TextStyle(fontSize: 12)),
           ),
         ],
       ),

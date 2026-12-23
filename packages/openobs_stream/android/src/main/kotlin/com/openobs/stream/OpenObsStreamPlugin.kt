@@ -149,8 +149,8 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private val splitRunnable = object : Runnable {
         override fun run() {
             val minutes = autoSplitMinutes
-            if (minutes <= 0 || !isStreaming) return
             val s = stream ?: return
+            if (minutes <= 0 || (!isStreaming && !s.isRecording)) return
             if (s.isRecording) {
                 try {
                     s.stopRecord()
@@ -840,11 +840,11 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             resetAdaptiveBitrate()
             updateAudioVolume()
             updateAudioMute()
-            isStreaming = true
             screenActive = true
             rebuildFilterChain()
             if (url.isNotEmpty()) {
                 s.startStream(url)
+                isStreaming = true
                 maxRetries = retries
                 retriesLeft = retries
                 lastUrl = url
@@ -853,6 +853,11 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             startStats()
             keepScreenOn(true)
             if (recordRequested) startRecording(s, ctx)
+            try {
+                if (url.isNotEmpty() || recordRequested) StreamForegroundService.start(ctx)
+            } catch (_: Exception) {
+                // Foreground service opsional: streaming tetap jalan tanpanya.
+            }
             enableDnd()
             scheduleAutoSplit()
             result.success(true)
@@ -1328,7 +1333,8 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private fun scheduleAutoSplit() {
         statsHandler.removeCallbacks(splitRunnable)
         val minutes = autoSplitMinutes
-        if (minutes > 0 && isStreaming) {
+        val s = stream
+        if (minutes > 0 && (isStreaming || s?.isRecording == true)) {
             statsHandler.postDelayed(splitRunnable, minutes * 60_000L)
         }
     }
