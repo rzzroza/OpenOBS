@@ -434,6 +434,21 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 setAdaptiveBitrate(call.argument<Boolean>("enabled") ?: false)
                 result.success(true)
             }
+            "setVideoBitrate" -> {
+                val bitrate = call.argument<Int>("bitrate") ?: 0
+                if (bitrate > 0) {
+                    videoBitrate = bitrate
+                    synchronized(adaptiveLock) {
+                        initialBitrate = bitrate
+                        currentBitrate = bitrate
+                    }
+                    try {
+                        stream?.setVideoBitrateOnFly(bitrate)
+                    } catch (_: Exception) {
+                    }
+                }
+                result.success(true)
+            }
             "setTextOverlay" -> {
                 setTextOverlay(
                     call.argument<String>("text") ?: "",

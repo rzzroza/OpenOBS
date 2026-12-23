@@ -1439,6 +1439,13 @@ class _StudioScreenState extends State<StudioScreen> {
         bitrateKbps: _bitrateKbps,
         record: _record,
         landscape: _lockLandscape,
+        qualityIndex: _quality.index,
+        fps: _videoFps,
+        hevc: _hevc,
+        audioBitrateKbps: _audioBitrate,
+        internalAudio: _internalAudio,
+        echoCanceler: _echoCanceler,
+        noiseSuppressor: _noiseSuppressor,
         filters: _videoFilters.toList(),
       );
 
@@ -1505,6 +1512,13 @@ class _StudioScreenState extends State<StudioScreen> {
   Future<void> _applyScene(Scene scene) async {
     HapticFeedback.selectionClick();
     final previousFilters = _videoFilters.toList();
+    final encodeChanged = _quality.index != scene.qualityIndex ||
+        _videoFps != scene.fps ||
+        _hevc != scene.hevc ||
+        _audioBitrate != scene.audioBitrateKbps ||
+        _internalAudio != scene.internalAudio ||
+        _echoCanceler != scene.echoCanceler ||
+        _noiseSuppressor != scene.noiseSuppressor;
     setState(() {
       _textOverlay.text = scene.overlayText;
       _overlayText = scene.overlayText;
@@ -1521,6 +1535,14 @@ class _StudioScreenState extends State<StudioScreen> {
       _muted = scene.mute;
       _bitrateKbps = scene.bitrateKbps;
       _lockLandscape = scene.landscape;
+      _quality = QualityPreset.all[scene.qualityIndex.clamp(0, QualityPreset.all.length - 1)];
+      _videoFps = scene.fps;
+      _hevc = scene.hevc;
+      _encoderType = scene.hevc ? 'HEVC (H.265)' : 'AVC (H.264)';
+      _audioBitrate = scene.audioBitrateKbps;
+      _internalAudio = scene.internalAudio;
+      _echoCanceler = scene.echoCanceler;
+      _noiseSuppressor = scene.noiseSuppressor;
       _activeScene = scene.name;
       if (!_live) {
         _record = scene.record;
@@ -1565,6 +1587,7 @@ class _StudioScreenState extends State<StudioScreen> {
     await OpenObsStream.setChromaSensitivity(scene.chromaSensitivity);
     await OpenObsStream.setAudioVolume(scene.volume);
     await OpenObsStream.setAudioMute(scene.mute);
+    await OpenObsStream.setVideoBitrate(scene.bitrateKbps * 1024);
     for (final name in previousFilters) {
       if (!scene.filters.contains(name)) await _removeVideoFilter(name);
     }
@@ -1578,6 +1601,15 @@ class _StudioScreenState extends State<StudioScreen> {
       ]);
     } else {
       SystemChrome.setPreferredOrientations(const []);
+    }
+    if (encodeChanged) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Kualitas, FPS, codec, dan setelan audio scene berlaku pada sesi berikutnya.',
+          ),
+        ),
+      );
     }
     _saveSettings();
   }
@@ -3164,7 +3196,10 @@ class _StudioScreenState extends State<StudioScreen> {
                   max: 8000,
                   divisions: 30,
                   onChanged: (v) => setState(() => _bitrateKbps = v.round()),
-                  onChangeEnd: (_) => _saveSettings(),
+                  onChangeEnd: (_) {
+                    if (_live) OpenObsStream.setVideoBitrate(_bitrateKbps * 1024);
+                    _saveSettings();
+                  },
                 ),
               ),
               SizedBox(
@@ -3175,7 +3210,7 @@ class _StudioScreenState extends State<StudioScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Perubahan kualitas, bitrate, FPS, dan codec berlaku pada sesi berikutnya.',
+            'Kualitas, FPS, dan codec berlaku pada sesi berikutnya; bitrate juga diterapkan saat siaran aktif.',
             style: TextStyle(fontSize: 11, color: _hint(context)),
           ),
         ],

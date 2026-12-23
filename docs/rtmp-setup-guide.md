@@ -1,12 +1,12 @@
 # Panduan Penggunaan & Setup OpenOBS Mobile
 
-Dokumen ini mencakup panduan konfigurasi RTMP serta penggunaan fitur-fitur baru di OpenOBS Mobile (Filter, Scene, Hotkey, Rekaman & Pause, Tema & Aksesibilitas, serta Stats Dock).
+Dokumen ini mencakup panduan konfigurasi server siaran (RTMP/RTMPS/SRT/RTSP/UDP) serta penggunaan fitur-fitur di OpenOBS Mobile (Filter, Scene, Rekaman & Jeda, Audio, Tema & Aksesibilitas, serta Stats Dock).
 
 ---
 
-## 1. Panduan RTMP URL
+## 1. Panduan URL Server & Stream Key
 
-RTMP URL = alamat server + stream key, digabung jadi satu:
+URL Siaran = alamat server + stream key, digabung jadi satu:
 ```
 <server url>/<stream key>
 ```
@@ -16,19 +16,19 @@ RTMP URL = alamat server + stream key, digabung jadi satu:
 2. Pilih mode **Stream** (bukan webcam).
 3. Salin **Stream URL** dan **Stream key**.
 4. Gabungkan: `rtmp://a.rtmp.youtube.com/live2/<stream-key>`.
-5. Tempel di kolom RTMP URL app, tekan **Start**.
+5. Tempel di kolom URL Server / Stream Key app, tekan **Mulai**.
 6. Tips: Set visibilitas video ke **unlisted/private** saat melakukan uji coba.
 
 ### TikTok
-1. Butuh akses LIVE (menu Live di app TikTok atau TikTok LIVE Studio).
+1. Butuh akses LIVE (menu Live di aplikasi TikTok atau TikTok LIVE Studio).
 2. Mulai sesi live, salin **Server URL** dan **Stream key**.
 3. Gabungkan keduanya menjadi satu URL RTMP.
-4. Tempel di app, tekan **Start**.
+4. Tempel di app, tekan **Mulai**.
 
 ### Tes Lokal (MediaMTX)
 Aman untuk pengujian tanpa publik:
 ```bash
-mediamtx
+docker run --rm -p 1935:1935 bluenviron/mediamtx
 # Di app gunakan: rtmp://<ip-laptop>:1935/live/test
 ffplay rtmp://<ip-laptop>:1935/live/test   # Tonton hasil siaran
 ```
@@ -49,25 +49,17 @@ ffplay rtmp://<ip-laptop>:1935/live/test   # Tonton hasil siaran
 - Ketuk chip scene untuk menerapkannya secara instan tanpa memutus siaran.
 - Tekan lama (long-press) pada chip scene untuk mengubah nama atau menghapus scene.
 
-### C. Kontrol Rekaman & Format
+### C. Kontrol Rekaman & Format MP4
 - Aktifkan **Simpan Rekaman ke File** di kartu **Output**.
-- Pilih format wadah perekaman: **MP4**, **WebM**, **FLV**, atau **TS**.
-- Saat merekam, tombol **Pause** / **Resume** tersedia di panel kontrol utama untuk menjeda atau melanjutkan rekaman tanpa menghentikan siaran.
-- Kelola hasil rekaman melalui tombol *Rekaman* (buka, rename, share, hapus).
+- Rekaman disimpan otomatis ke dalam format **MP4** yang kompatibel dengan semua pemutar dan editor video.
+- Saat merekam, tombol **Jeda** / **Lanjutkan** tersedia di panel kontrol utama untuk menjeda atau melanjutkan rekaman tanpa menghentikan siaran.
+- Kelola hasil rekaman melalui tab **Rekaman** (buka, rename, share, hapus).
 
-### D. Hotkey / Shortcut Hardware
-- Jika menggunakan keyboard eksternal (Bluetooth/OTG), aktifkan **Aktifkan Hotkey** di Pengaturan:
-  - `Space`: Mulai / Stop siaran atau rekaman
-  - `M`: Mute / Unmute mikrofon
-  - `R`: Mulai / Pause rekaman
-  - `F`: Flip kamera
-  - `1 - 9`: Terapkan scene 1 sampai 9
-
-### E. Mixer Audio & Stats Dock
-- **Mixer Audio**: Perhatikan meter VU berbasis dBFS (-60 hingga 0 dB) dengan peak hold. Gunakan tombol mute mikrofon atau slider volume.
+### D. Mixer Audio & Stats Dock
+- **Mixer Audio**: Perhatikan meter VU berbasis dBFS (-60 hingga 0 dB). Gunakan tombol mute mikrofon atau slider volume.
 - **Stats Dock**: Saat siaran aktif, kartu **Statistik** menampilkan durasi sesi, bitrate aktual, FPS, dropped frames, level audio dB, serta durasi dan ukuran file rekaman.
 
-### F. Tema & Aksesibilitas
+### E. Tema & Aksesibilitas
 - Pilih **Mode Tema** (Gelap, Terang, Sistem) dan **Warna Aksen** (Merah, Biru, Hijau, Ungu, Oranye) di bagian Aksesibilitas.
 - Aktifkan **Mode Buta Warna** untuk mengubah warna status hijau/merah menjadi biru/oranye kontras tinggi.
 - Sesuaikan **Skala Teks** (0.9x - 1.3x) sesuai kenyamanan membaca.

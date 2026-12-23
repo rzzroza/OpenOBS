@@ -20,6 +20,13 @@ class Scene {
     this.bitrateKbps = 2500,
     this.record = true,
     this.landscape = false,
+    this.qualityIndex = 1,
+    this.fps = 30,
+    this.hevc = false,
+    this.audioBitrateKbps = 128,
+    this.internalAudio = false,
+    this.echoCanceler = true,
+    this.noiseSuppressor = true,
     this.filters = const [],
   });
 
@@ -40,6 +47,13 @@ class Scene {
   final int bitrateKbps;
   final bool record;
   final bool landscape;
+  final int qualityIndex;
+  final int fps;
+  final bool hevc;
+  final int audioBitrateKbps;
+  final bool internalAudio;
+  final bool echoCanceler;
+  final bool noiseSuppressor;
   final List<String> filters;
 
   Map<String, Object?> toJson() => {
@@ -59,6 +73,13 @@ class Scene {
         'bitrate': bitrateKbps,
         'record': record,
         'landscape': landscape,
+        'quality': qualityIndex,
+        'fps': fps,
+        'hevc': hevc,
+        'audioBitrate': audioBitrateKbps,
+        'internalAudio': internalAudio,
+        'echoCanceler': echoCanceler,
+        'noiseSuppressor': noiseSuppressor,
         'filters': filters,
       };
 
@@ -83,6 +104,13 @@ class Scene {
         bitrateKbps: ((json['bitrate'] as num?)?.toInt() ?? 2500).clamp(500, 8000).toInt(),
         record: json['record'] as bool? ?? true,
         landscape: json['landscape'] as bool? ?? false,
+        qualityIndex: ((json['quality'] as num?)?.toInt() ?? 1).clamp(0, 2).toInt(),
+        fps: ((json['fps'] as num?)?.toInt() ?? 30).clamp(15, 60).toInt(),
+        hevc: json['hevc'] as bool? ?? false,
+        audioBitrateKbps: ((json['audioBitrate'] as num?)?.toInt() ?? 128).clamp(64, 192).toInt(),
+        internalAudio: json['internalAudio'] as bool? ?? false,
+        echoCanceler: json['echoCanceler'] as bool? ?? true,
+        noiseSuppressor: json['noiseSuppressor'] as bool? ?? true,
         filters: [...((json['filters'] as List?) ?? const []).map((f) => f.toString())],
       );
 

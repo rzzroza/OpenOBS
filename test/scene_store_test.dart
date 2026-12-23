@@ -53,6 +53,13 @@ void main() {
       bitrateKbps: 3200,
       record: false,
       landscape: true,
+      qualityIndex: 2,
+      fps: 60,
+      hevc: true,
+      audioBitrateKbps: 192,
+      internalAudio: true,
+      echoCanceler: false,
+      noiseSuppressor: false,
       filters: const ['blur', 'contrast'],
     );
 
@@ -74,6 +81,13 @@ void main() {
     expect(restored.bitrateKbps, original.bitrateKbps);
     expect(restored.record, original.record);
     expect(restored.landscape, original.landscape);
+    expect(restored.qualityIndex, original.qualityIndex);
+    expect(restored.fps, original.fps);
+    expect(restored.hevc, original.hevc);
+    expect(restored.audioBitrateKbps, original.audioBitrateKbps);
+    expect(restored.internalAudio, original.internalAudio);
+    expect(restored.echoCanceler, original.echoCanceler);
+    expect(restored.noiseSuppressor, original.noiseSuppressor);
     expect(restored.filters, original.filters);
   });
 

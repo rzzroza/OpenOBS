@@ -182,6 +182,13 @@ class OpenObsStream {
     return ok ?? false;
   }
 
+  /// Changes the video bitrate of the running session. Also becomes the
+  /// starting bitrate for the next session and for adaptive bitrate.
+  static Future<bool> setVideoBitrate(int bitrate) async {
+    final ok = await _channel.invokeMethod<bool>('setVideoBitrate', {'bitrate': bitrate});
+    return ok ?? false;
+  }
+
   /// Opens the image picker and uses the chosen image as the chroma-key background.
   static Future<bool> pickChroma() async {
     final ok = await _channel.invokeMethod<bool>('pickChroma');
