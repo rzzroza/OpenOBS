@@ -788,7 +788,12 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         }
         if (mediaProjection != null) stopScreenProjection()
         pendingScreen = Triple(url, retries, result)
-        val manager = act.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        val manager = act.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as? MediaProjectionManager
+        if (manager == null) {
+            result.error("NO_SERVICE", "MediaProjectionManager not available", null)
+            return
+        }
+        pendingScreen = Triple(url, retries, result)
         act.startActivityForResult(manager.createScreenCaptureIntent(), SCREEN_REQUEST_CODE)
     }
 
