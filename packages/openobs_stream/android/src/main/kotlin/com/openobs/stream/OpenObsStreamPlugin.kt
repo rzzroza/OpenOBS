@@ -83,10 +83,17 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     private var stream: GenericStream? = null
     private var preview: SurfaceView? = null
     private var prepared = false
-    private var pendingStart: Triple<String, Int, MethodChannel.Result>? = null
+    /** Permintaan start yang menunggu izin/proyeksi. */
+    private data class PendingStart(
+        val url: String,
+        val retries: Int,
+        val result: MethodChannel.Result,
+    )
+
+    private var pendingStart: PendingStart? = null
     private var mediaProjection: MediaProjection? = null
     private var projectionCallback: MediaProjection.Callback? = null
-    private var pendingScreen: Triple<String, Int, MethodChannel.Result>? = null
+    private var pendingScreen: PendingStart? = null
     private var isStreaming = false
     private var screenActive = false
     private var resolutionPreset = 1 // 0: 480p, 1: 720p, 2: 1080p
@@ -183,9 +190,9 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 pendingStart?.let { pending ->
                     pendingStart = null
                     if (granted) {
-                        startStream(pending.first, pending.second, pending.third)
+                        startStream(pending.url, pending.retries, pending.result)
                     } else {
-                        pending.third.error(
+                        pending.result.error(
                             "PERMISSION_DENIED",
                             "Camera and microphone permission required",
                             null,
@@ -195,10 +202,10 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 }
                 pendingScreen?.let { pending ->
                     if (granted) {
-                        requestScreenProjection(pending.first, pending.second, pending.third)
+                        requestScreenProjection(pending.url, pending.retries, pending.result)
                     } else {
                         pendingScreen = null
-                        pending.third.error(
+                        pending.result.error(
                             "PERMISSION_DENIED",
                             "Microphone permission required",
                             null,
@@ -266,31 +273,56 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 val act = activity
                 if (resultCode != Activity.RESULT_OK || data == null || pending == null || act == null) {
                     pendingScreen = null
-                    pending?.third?.error("SCREEN_DENIED", "Screen capture permission denied", null)
+                    pending?.result?.error("SCREEN_DENIED", "Screen capture permission denied", null)
                     return true
                 }
                 ScreenCaptureService.onProjectionReady = { projection ->
                     mediaProjection = projection
                     // Android 14 (target SDK 34+) menolak createVirtualDisplay
-                    // bila belum ada MediaProjection.Callback terdaftar
-                    // (IllegalStateException -> proses aplikasi mati).
+                    // bila belum ada MediaProjection.Callback terdaftar.
                     val callback = object : MediaProjection.Callback() {}
-                    try {
+                    val registered = try {
                         projection.registerCallback(callback, mainHandler)
                         projectionCallback = callback
+                        true
                     } catch (_: Exception) {
+                        false
                     }
                     mainHandler.post {
                         val p = pendingScreen
                         pendingScreen = null
-                        if (p == null) {
-                            // Izin batal/berganti saat dialog: jangan tinggalkan
-                            // proyeksi dan service tanpa pemakai.
-                            stopScreenProjection()
-                        } else {
-                            startScreenStream(projection, p.first, p.second, p.third)
+                        when {
+                            !registered -> {
+                                // Callback gagal: gagal cepat, jangan lanjut ke
+                                // createVirtualDisplay yang pasti ditolak sistem.
+                                p?.result?.error(
+                                    "PROJECTION_CALLBACK_FAILED",
+                                    "MediaProjection callback gagal didaftarkan",
+                                    null,
+                                )
+                                stopScreenProjection()
+                            }
+                            p == null -> {
+                                // Izin batal/berganti saat dialog: jangan tinggalkan
+                                // proyeksi dan service tanpa pemakai.
+                                stopScreenProjection()
+                            }
+                            else -> startScreenStream(projection, p.url, p.retries, p.result)
                         }
                     }
+                }
+                // Gagal membuat proyeksi: selesaikan future Dart agar tidak
+                // menggantung dan bersihkan service.
+                ScreenCaptureService.onProjectionFailed = { message ->
+                    mainHandler.post {
+                        val p = pendingScreen
+                        pendingScreen = null
+                        p?.result?.error("SCREEN_PROJECTION_FAILED", message, null)
+                        stopScreenProjection()
+                    }
+                }
+                ScreenCaptureService.onMicDropped = {
+                    notify("mic: ditolak sistem, sesi direkam tanpa mikrofon")
                 }
                 val intent = Intent(act, ScreenCaptureService::class.java).apply {
                     putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)
@@ -301,8 +333,10 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 } catch (e: Exception) {
                     // Mis. start FGS ditolak sistem: laporkan, jangan crash.
                     ScreenCaptureService.onProjectionReady = null
+                    ScreenCaptureService.onProjectionFailed = null
+                    ScreenCaptureService.onMicDropped = null
                     pendingScreen = null
-                    pending.third.error("SERVICE_FAILED", e.message, null)
+                    pending.result.error("SERVICE_FAILED", e.message, null)
                 }
                 return true
             }
@@ -316,6 +350,11 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             val error = stopStreamInternal()
             notify(if (error == null) "stopped" else "stop error: $error")
         }
+        // Aksi Stop di notifikasi sesi layar (ScreenCaptureService).
+        ScreenCaptureService.onStopRequested = {
+            val error = stopStreamInternal()
+            notify(if (error == null) "stopped" else "stop error: $error")
+        }
         binding.platformViewRegistry.registerViewFactory(
             "com.openobs.stream/preview",
             PreviewFactory(),
@@ -323,9 +362,12 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
-        // Finalisasi rekaman dan hentikan proyeksi sebelum engine hilang.
+        // Cleanup terpisah dari onDetachedFromActivity: finalisasi rekaman
+        // (muxer tertutup = file MP4 utuh) dan penghentian proyeksi saat engine
+        // hilang, bukan hanya saat activity lepas.
         stopStreamInternal()
         StreamForegroundService.onStopRequested = null
+        ScreenCaptureService.onStopRequested = null
         channel.setMethodCallHandler(null)
         appContext = null
     }
@@ -661,7 +703,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 result.error("PERMISSION_DENIED", "Activity not available", null)
                 return
             }
-            pendingStart = Triple(url, retries, result)
+            pendingStart = PendingStart(url, retries, result)
             ActivityCompat.requestPermissions(
                 act,
                 arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO),
@@ -792,7 +834,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         if (ContextCompat.checkSelfPermission(act, Manifest.permission.RECORD_AUDIO) !=
             PackageManager.PERMISSION_GRANTED
         ) {
-            pendingScreen = Triple(url, retries, result)
+            pendingScreen = PendingStart(url, retries, result)
             ActivityCompat.requestPermissions(
                 act,
                 arrayOf(Manifest.permission.RECORD_AUDIO),
@@ -816,8 +858,15 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             result.error("NO_SERVICE", "MediaProjectionManager not available", null)
             return
         }
-        pendingScreen = Triple(url, retries, result)
-        act.startActivityForResult(manager.createScreenCaptureIntent(), SCREEN_REQUEST_CODE)
+        pendingScreen = PendingStart(url, retries, result)
+        try {
+            act.startActivityForResult(manager.createScreenCaptureIntent(), SCREEN_REQUEST_CODE)
+        } catch (e: Exception) {
+            // Dicapai juga dari callback izin (di luar perisai method channel):
+            // tanpa try/catch, ActivityNotFoundException mematikan proses.
+            pendingScreen = null
+            result.error("SCREEN_INTENT_FAILED", e.message, null)
+        }
     }
 
     @RequiresApi(Build.VERSION_CODES.LOLLIPOP)
@@ -829,6 +878,8 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
     ) {
         val ctx = activity ?: appContext
         if (ctx == null) {
+            // Proyeksi sudah dikabulkan: bebaskan, jangan bocor token+service.
+            stopScreenProjection()
             result.error("NO_CONTEXT", "Plugin not attached", null)
             return
         }
@@ -873,6 +924,13 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             val video = s.prepareVideo(w, h, videoBitrate, videoFps)
             val audio = s.prepareAudio(44100, true, customAudioBitrate, echoCanceler = micFilters && echoCanceler, noiseSuppressor = micFilters && noiseSuppressor)
             if (!video || !audio) {
+                try {
+                    s.release()
+                } catch (_: Exception) {
+                }
+                stream = null
+                prepared = false
+                stopScreenProjection()
                 result.error("PREPARE_FAILED", "Encoder rejected ${w}x${h} settings", null)
                 return
             }
@@ -905,6 +963,18 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             scheduleAutoSplit()
             result.success(true)
         } catch (e: Exception) {
+            if (!screenActive) {
+                // Gagal sebelum sesi aktif: stream segar + proyeksi yang sudah
+                // dikabulkan harus dibebaskan (stopStreamInternal tidak jalan
+                // karena screenActive masih false).
+                try {
+                    stream?.release()
+                } catch (_: Exception) {
+                }
+                stream = null
+                prepared = false
+                stopScreenProjection()
+            }
             result.error("START_FAILED", e.message, null)
         }
     }
@@ -1336,6 +1406,8 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
 
     private fun stopScreenProjection() {
         ScreenCaptureService.onProjectionReady = null
+        ScreenCaptureService.onProjectionFailed = null
+        ScreenCaptureService.onMicDropped = null
         projectionCallback?.let { cb ->
             try {
                 mediaProjection?.unregisterCallback(cb)

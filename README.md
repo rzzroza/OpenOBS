@@ -8,8 +8,6 @@
 
 Mobile live streaming and recording studio for Android, built with Flutter and a native Kotlin encoder (`packages/openobs_stream`). OpenOBS brings desktop-class streaming concepts to a mobile-first, one-handed workflow.
 
-![OpenOBS UI mockup](docs/ui-mockup.png)
-
 ## Features
 
 - **Live streaming (RTMP/RTMPS/SRT/RTSP/UDP)** and **local MP4 recording** (stream-only, record-only, or both).

@@ -73,7 +73,7 @@ class StreamForegroundService : Service() {
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             // Izin while-in-use ditolak sistem: jangan biarkan service ini
             // mematikan proses aplikasi.
             stopSelf()
