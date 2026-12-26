@@ -376,6 +376,58 @@ void main() {
     expect((call.arguments as Map)['newName'], 'Rapat');
     expect(find.text('OpenOBS_2.mp4'), findsOneWidget);
   });
+  testWidgets('recordings sheet trims a clip through the range dialog', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues({});
+    final calls = <MethodCall>[];
+    const channel = MethodChannel('com.openobs.stream/control');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'secureLoad') return null;
+      if (call.method == 'secureSave') return true;
+      if (call.method == 'listVideoFilters') return <String>[];
+      if (call.method == 'listRecordings') {
+        return <Map<String, Object?>>[
+          {
+            'name': 'OpenOBS_1.mp4',
+            'path': '/data/files/OpenOBS_1.mp4',
+            'size': 1024,
+            'modified': 0,
+          },
+        ];
+      }
+      if (call.method == 'recordingDuration') return 60000;
+      if (call.method == 'trimRecording') return '/data/files/OpenOBS_1_cut.mp4';
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    await tester.pumpWidget(const OpenObsApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rekaman'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('OpenOBS_1.mp4'), findsOneWidget);
+    await tester.tap(find.byTooltip('Potong'));
+    await tester.pumpAndSettle();
+    expect(find.text('Potong rekaman'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Potong'));
+    await tester.pumpAndSettle();
+
+    final call = calls.firstWhere((c) => c.method == 'trimRecording');
+    expect((call.arguments as Map)['path'], '/data/files/OpenOBS_1.mp4');
+    expect((call.arguments as Map)['startMs'], 0);
+    expect((call.arguments as Map)['endMs'], 60000);
+    expect(find.text('Potongan tersimpan: OpenOBS_1_cut.mp4'), findsOneWidget);
+    expect(find.text('OpenOBS_1.mp4'), findsWidgets);
+  });
   testWidgets('recording pause fails when not recording', (tester) async {
     tester.view.physicalSize = const Size(400, 4000);
     tester.view.devicePixelRatio = 1.0;

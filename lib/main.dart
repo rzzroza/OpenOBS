@@ -1953,6 +1953,133 @@ class _StudioScreenState extends State<StudioScreen> {
                       },
                     ),
                     IconButton(
+                      tooltip: 'Potong',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.content_cut_rounded, size: 18),
+                      onPressed: () async {
+                        if (path == _recordPath) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Rekaman sedang berjalan')),
+                          );
+                          return;
+                        }
+                        final durationMs = await OpenObsStream.recordingDuration(path);
+                        if (!context.mounted) return;
+                        if (durationMs <= 0) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Durasi rekaman tidak dapat dibaca')),
+                          );
+                          return;
+                        }
+                        final durS = durationMs / 1000.0;
+                        var range = RangeValues(0, durS);
+                        String fmtS(double s) =>
+                            _fmt(Duration(seconds: s.round()));
+                        final cut = await showDialog<bool>(
+                          context: context,
+                          builder: (dialogContext) => StatefulBuilder(
+                            builder: (dialogContext, setDialog) => AlertDialog(
+                              title: const Text('Potong rekaman'),
+                              content: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    '${fmtS(range.start)} — ${fmtS(range.end)} dari ${fmtS(durS)}',
+                                    style: kTextDetail,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  RangeSlider(
+                                    values: range,
+                                    min: 0,
+                                    max: durS,
+                                    divisions:
+                                        durS >= 2 && durS <= 3600 ? durS.round() : null,
+                                    labels: RangeLabels(
+                                      fmtS(range.start),
+                                      fmtS(range.end),
+                                    ),
+                                    onChanged: (v) => setDialog(() => range = v),
+                                  ),
+                                  Text(
+                                    'Hasil potongan disimpan sebagai file baru.',
+                                    style: kTextDetail.copyWith(color: _hint(context)),
+                                  ),
+                                ],
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(dialogContext, false),
+                                  child: const Text('Batal'),
+                                ),
+                                FilledButton(
+                                  onPressed: () => Navigator.pop(dialogContext, true),
+                                  child: const Text('Potong'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                        if (cut != true || !context.mounted) return;
+                        final err = trimRangeError(range.start, range.end, durationMs);
+                        if (err != null) {
+                          ScaffoldMessenger.of(context)
+                              .showSnackBar(SnackBar(content: Text(err)));
+                          return;
+                        }
+                        final nav = Navigator.of(context, rootNavigator: true);
+                        showDialog(
+                          context: context,
+                          barrierDismissible: false,
+                          builder: (_) => PopScope(
+                            canPop: false,
+                            child: const AlertDialog(
+                              content: Row(
+                                children: [
+                                  SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  SizedBox(width: 12),
+                                  Text('Memotong rekaman...'),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                        String? outPath;
+                        String? fail;
+                        try {
+                          outPath = await OpenObsStream.trimRecording(
+                            path,
+                            (range.start * 1000).round(),
+                            (range.end * 1000).round(),
+                          );
+                        } on PlatformException catch (e) {
+                          fail = e.message ?? e.code;
+                        } catch (e) {
+                          fail = '$e';
+                        }
+                        if (nav.mounted) nav.pop();
+                        if (!context.mounted) return;
+                        if (fail != null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Gagal memotong: $fail')),
+                          );
+                          return;
+                        }
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Potongan tersimpan: ${outPath!.split('/').last}'),
+                          ),
+                        );
+                        await _loadRecordings();
+                      },
+                    ),
+                    IconButton(
                       tooltip: 'Bagikan',
                       visualDensity: VisualDensity.compact,
                       icon: const Icon(Icons.share_rounded, size: 18),

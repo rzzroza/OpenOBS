@@ -620,6 +620,13 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 call.argument<String>("newName").orEmpty(),
                 result,
             )
+            "recordingDuration" -> recordingDuration(call.argument<String>("path").orEmpty(), result)
+            "trimRecording" -> trimRecording(
+                call.argument<String>("path").orEmpty(),
+                call.argument<Int>("startMs") ?: 0,
+                call.argument<Int>("endMs") ?: 0,
+                result,
+            )
             "pauseRecording" -> {
                 val s = stream
                 if (s == null || !s.isRecording) {
@@ -1402,6 +1409,188 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         } catch (_: Exception) {
             result.success(null)
         }
+    }
+
+    /** Duration of a recording in ms, or 0 when unreadable. Main-thread answer. */
+    private fun recordingDuration(path: String, result: MethodChannel.Result) {
+        val app = appContext
+        if (app == null || path.isEmpty()) {
+            result.success(0)
+            return
+        }
+        Thread {
+            var duration = 0
+            try {
+                val file = File(path).canonicalFile
+                val root = (app.getExternalFilesDir(null) ?: app.filesDir).canonicalFile
+                if (file.path.startsWith(root.path + File.separator) && file.isFile) {
+                    val retriever = android.media.MediaMetadataRetriever()
+                    try {
+                        retriever.setDataSource(file.absolutePath)
+                        duration = retriever
+                            .extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
+                            ?.toLongOrNull()
+                            ?.toInt() ?: 0
+                    } finally {
+                        retriever.release()
+                    }
+                }
+            } catch (_: Exception) {
+            }
+            statsHandler.post { result.success(duration) }
+        }.start()
+    }
+
+    /**
+     * Stream-copies [startMs]..[endMs] of a recording into a new MP4 without
+     * re-encoding. The cut starts at the keyframe at or before startMs (the
+     * usual limitation of stream copy), so the result always stays playable.
+     * Answered on the main thread.
+     */
+    private fun trimRecording(path: String, startMs: Int, endMs: Int, result: MethodChannel.Result) {
+        val app = appContext
+        if (app == null || path.isEmpty()) {
+            result.error("TRIM_FAILED", "Konteks aplikasi tidak tersedia", null)
+            return
+        }
+        if (startMs < 0 || endMs <= startMs) {
+            result.error("TRIM_FAILED", "Rentang potong tidak valid", null)
+            return
+        }
+        Thread {
+            var output: String? = null
+            var error: String? = null
+            var extractor: android.media.MediaExtractor? = null
+            var muxer: android.media.MediaMuxer? = null
+            var outFile: File? = null
+            try {
+                val file = File(path).canonicalFile
+                val root = (app.getExternalFilesDir(null) ?: app.filesDir).canonicalFile
+                val inside = file.path.startsWith(root.path + File.separator)
+                if (!inside || !file.isFile ||
+                    RECORDING_EXTS.none { file.name.endsWith(it, ignoreCase = true) }
+                ) {
+                    error = "File di luar folder rekaman"
+                } else {
+                    val startUs = startMs * 1000L
+                    val endUs = endMs * 1000L
+                    val ex = android.media.MediaExtractor()
+                    extractor = ex
+                    ex.setDataSource(file.absolutePath)
+
+                    var videoIndex = -1
+                    var audioIndex = -1
+                    var videoFormat: android.media.MediaFormat? = null
+                    for (i in 0 until ex.trackCount) {
+                        val fmt = ex.getTrackFormat(i)
+                        val mime = fmt.getString(android.media.MediaFormat.KEY_MIME) ?: continue
+                        if (videoIndex < 0 && mime.startsWith("video/")) {
+                            videoIndex = i
+                            videoFormat = fmt
+                        } else if (audioIndex < 0 && mime.startsWith("audio/")) {
+                            audioIndex = i
+                        }
+                    }
+                    val tracks = listOf(videoIndex, audioIndex).filter { it >= 0 }
+                    if (tracks.isEmpty()) {
+                        error = "Tidak ada track video/audio"
+                    } else {
+                        // Titik potong: keyframe pada/sebelum startUs — stream
+                        // copy tidak bisa mulai di tengah GOP tanpa re-encode.
+                        val offsetUs = if (videoIndex >= 0) {
+                            ex.selectTrack(videoIndex)
+                            ex.seekTo(startUs, android.media.MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                            val pts = ex.sampleTime
+                            ex.unselectTrack(videoIndex)
+                            pts
+                        } else {
+                            startUs
+                        }
+                        if (offsetUs < 0) {
+                            error = "Tidak ada sampel pada rentang ini"
+                        } else {
+                            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                            val target = File(root, file.name.substringBeforeLast('.') + "_cut_$stamp.mp4")
+                            outFile = target
+                            val mx = android.media.MediaMuxer(
+                                target.absolutePath,
+                                android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4,
+                            )
+                            muxer = mx
+                            videoFormat?.let { fmt ->
+                                if (fmt.containsKey(android.media.MediaFormat.KEY_ROTATION)) {
+                                    mx.setOrientationHint(fmt.getInteger(android.media.MediaFormat.KEY_ROTATION))
+                                }
+                            }
+                            val muxerIndex = HashMap<Int, Int>()
+                            for (i in tracks) {
+                                muxerIndex[i] = mx.addTrack(ex.getTrackFormat(i))
+                            }
+                            mx.start()
+
+                            val buffer = java.nio.ByteBuffer.allocate(4 * 1024 * 1024)
+                            val info = android.media.MediaCodec.BufferInfo()
+                            var written = 0
+                            for (i in tracks) {
+                                ex.selectTrack(i)
+                                ex.seekTo(offsetUs, android.media.MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                                while (true) {
+                                    val size = ex.readSampleData(buffer, 0)
+                                    if (size < 0) break
+                                    val pts = ex.sampleTime
+                                    if (pts < 0 || pts > endUs) break
+                                    val codecConfig =
+                                        ex.sampleFlags and android.media.MediaExtractor.SAMPLE_FLAG_CODEC_CONFIG
+                                    if (pts >= offsetUs && codecConfig == 0) {
+                                        info.offset = 0
+                                        info.size = size
+                                        info.presentationTimeUs = pts - offsetUs
+                                        info.flags = 0
+                                        mx.writeSampleData(muxerIndex.getValue(i), buffer, info)
+                                        written++
+                                    }
+                                    ex.advance()
+                                }
+                                ex.unselectTrack(i)
+                            }
+                            if (written == 0) {
+                                error = "Tidak ada sampel pada rentang ini"
+                            } else {
+                                mx.stop()
+                                output = target.absolutePath
+                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                error = e.message ?: "Potongan gagal"
+            } finally {
+                try {
+                    extractor?.release()
+                } catch (_: Exception) {
+                }
+                try {
+                    muxer?.release()
+                } catch (_: Exception) {
+                }
+                if (output == null) {
+                    try {
+                        outFile?.delete()
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+            val err = error
+            val out = output
+            statsHandler.post {
+                if (out != null) {
+                    notify("trim selesai")
+                    result.success(out)
+                } else {
+                    result.error("TRIM_FAILED", err ?: "Potongan gagal", null)
+                }
+            }
+        }.start()
     }
 
     private fun stopScreenProjection() {

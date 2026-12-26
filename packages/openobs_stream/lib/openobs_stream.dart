@@ -330,6 +330,26 @@ class OpenObsStream {
     });
   }
 
+  /// Duration of a recording in milliseconds, or 0 when unreadable.
+  static Future<int> recordingDuration(String path) async {
+    final ms = await _channel.invokeMethod<int>('recordingDuration', {'path': path});
+    return ms ?? 0;
+  }
+
+  /// Cuts [startMs]..[endMs] out of a recording into a new MP4 file.
+  /// Returns the new file path; throws [PlatformException] when rejected.
+  static Future<String> trimRecording(String path, int startMs, int endMs) async {
+    final out = await _channel.invokeMethod<String>('trimRecording', {
+      'path': path,
+      'startMs': startMs,
+      'endMs': endMs,
+    });
+    if (out == null || out.isEmpty) {
+      throw PlatformException(code: 'TRIM_FAILED', message: 'Potongan gagal dibuat');
+    }
+    return out;
+  }
+
   /// Downloads an APK to app storage. Returns the saved path, or null on
   /// failure.
   static Future<String?> downloadApk(String url, String fileName) async {

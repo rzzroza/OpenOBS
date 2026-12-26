@@ -50,3 +50,14 @@ String recordingBaseName(String pattern, DateTime time) {
       .trim();
   return name.isEmpty ? 'openobs' : name;
 }
+
+/// Returns a user-facing error when a trim of [startS]..[endS] seconds on a
+/// recording of [durationMs] milliseconds cannot be valid; null when it can.
+String? trimRangeError(double startS, double endS, double durationMs) {
+  if (durationMs <= 0) return 'Durasi rekaman tidak dapat dibaca.';
+  if (startS >= endS) return 'Waktu mulai harus sebelum waktu selesai.';
+  if (startS < 0) return 'Waktu mulai tidak boleh negatif.';
+  if (endS > durationMs / 1000 + 0.5) return 'Rentang melewati durasi rekaman.';
+  if (endS - startS < 1) return 'Potongan minimal 1 detik.';
+  return null;
+}

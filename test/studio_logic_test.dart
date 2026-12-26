@@ -62,4 +62,29 @@ void main() {
       expect(recordingBaseName('...', time), 'openobs');
     });
   });
+
+  group('trimRangeError', () {
+    test('accepts a valid range inside the duration', () {
+      expect(trimRangeError(5, 30, 60_000), isNull);
+      expect(trimRangeError(0, 60, 60_000), isNull);
+    });
+
+    test('rejects reversed or empty ranges', () {
+      expect(trimRangeError(30, 30, 60_000), isNotNull);
+      expect(trimRangeError(40, 10, 60_000), isNotNull);
+    });
+
+    test('rejects ranges outside the recording', () {
+      expect(trimRangeError(-1, 10, 60_000), isNotNull);
+      expect(trimRangeError(0, 61, 60_000), isNotNull);
+    });
+
+    test('rejects cuts shorter than one second', () {
+      expect(trimRangeError(10, 10.5, 60_000), isNotNull);
+    });
+
+    test('rejects an unreadable duration', () {
+      expect(trimRangeError(0, 10, 0), isNotNull);
+    });
+  });
 }
