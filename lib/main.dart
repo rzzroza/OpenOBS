@@ -17,9 +17,9 @@ import 'theme.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: kObsidianBackground,
+    statusBarColor: kConsoleInk,
     statusBarIconBrightness: Brightness.light,
-    systemNavigationBarColor: kObsidianBackground,
+    systemNavigationBarColor: kConsoleInk,
     systemNavigationBarIconBrightness: Brightness.light,
   ));
   runApp(const OpenObsApp());
@@ -53,7 +53,7 @@ Color _getAccent(String name) {
     case 'Ungu':
       return const Color(0xFFA855F7);
     case 'Oranye':
-      return const Color(0xFFF97316);
+      return const Color(0xFFFFB020);
     case 'Merah':
     default:
       return const Color(0xFFEF4444);
@@ -74,9 +74,9 @@ const _overlayPalette = <Color>[
   Color(0xFFA855F7),
 ];
 
-/// Card corner radius. Controls use 12.
-const _rCard = 18.0;
-const _rCtl = 12.0;
+/// Card corner radius. Controls use 10 — machined, not pillowy.
+const _rCard = 14.0;
+const _rCtl = 10.0;
 
 /// Native meter reports linear RMS percent (0..100); the mixer shows dBFS.
 double _levelToDb(int level) {
@@ -94,7 +94,7 @@ class OpenObsApp extends StatefulWidget {
 
 class OpenObsAppState extends State<OpenObsApp> {
   ThemeMode _themeMode = ThemeMode.dark;
-  String _accentName = 'Merah';
+  String _accentName = 'Oranye';
   bool _colorBlind = false;
   double _textScale = 1.0;
 
@@ -113,7 +113,7 @@ class OpenObsAppState extends State<OpenObsApp> {
         'system' => ThemeMode.system,
         _ => ThemeMode.dark,
       };
-      _accentName = prefs.getString('accent') ?? 'Biru';
+      _accentName = prefs.getString('accent') ?? 'Oranye';
       _colorBlind = prefs.getBool('colorBlind') ?? false;
       _textScale = prefs.getDouble('textScale') ?? 1.0;
     });
@@ -157,23 +157,23 @@ class OpenObsAppState extends State<OpenObsApp> {
         useMaterial3: true,
         brightness: Brightness.light,
         colorSchemeSeed: accent,
-        scaffoldBackgroundColor: const Color(0xFFF8FAFC),
+        scaffoldBackgroundColor: kDayPaper,
         splashFactory: InkSparkle.splashFactory,
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFFF1F5F9),
+          backgroundColor: kDayPanel,
           elevation: 0,
           scrolledUnderElevation: 0,
           titleSpacing: 16,
           titleTextStyle: TextStyle(
-            color: Color(0xFF0F172A),
+            color: kDayInk,
             fontSize: 20,
             fontWeight: FontWeight.w700,
-            letterSpacing: 0.2,
+            letterSpacing: -0.3,
           ),
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: const Color(0xFFF1F5F9),
+          fillColor: kDayRaised,
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           border: OutlineInputBorder(
@@ -182,7 +182,7 @@ class OpenObsAppState extends State<OpenObsApp> {
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(_rCtl),
-            borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1),
+            borderSide: const BorderSide(color: kDayLine, width: 1),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(_rCtl),
@@ -194,24 +194,22 @@ class OpenObsAppState extends State<OpenObsApp> {
           thumbShape: RoundSliderThumbShape(enabledThumbRadius: 8),
           overlayShape: RoundSliderOverlayShape(overlayRadius: 18),
         ),
-        dividerTheme: const DividerThemeData(color: Color(0xFFE2E8F0), thickness: 1, space: 1),
+        dividerTheme: const DividerThemeData(color: kDayLine, thickness: 1, space: 1),
         switchTheme: SwitchThemeData(
           thumbColor: WidgetStateProperty.resolveWith(
             (s) => s.contains(WidgetState.selected) ? Colors.white : Colors.grey,
           ),
           trackColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.selected) ? accent : const Color(0xFFCBD5E1),
+            (s) => s.contains(WidgetState.selected) ? accent : kDayLine,
           ),
         ),
         navigationBarTheme: NavigationBarThemeData(
-          backgroundColor: const Color(0xFFF8FAFC),
+          backgroundColor: kDayPaper,
           indicatorColor: accent.withAlpha(30),
           labelTextStyle: WidgetStateProperty.resolveWith(
             (states) => kTextDetail.copyWith(
               fontWeight: FontWeight.w600,
-              color: states.contains(WidgetState.selected)
-                  ? const Color(0xFF0F172A)
-                  : const Color(0xFF64748B),
+              color: states.contains(WidgetState.selected) ? kDayInk : kDayMuted,
             ),
           ),
         ),
@@ -220,23 +218,23 @@ class OpenObsAppState extends State<OpenObsApp> {
         useMaterial3: true,
         brightness: Brightness.dark,
         colorSchemeSeed: accent,
-        scaffoldBackgroundColor: kObsidianBackground,
+        scaffoldBackgroundColor: kConsoleInk,
         splashFactory: InkSparkle.splashFactory,
         appBarTheme: const AppBarTheme(
-          backgroundColor: kObsidianCard,
+          backgroundColor: kConsolePanel,
           elevation: 0,
           scrolledUnderElevation: 0,
           titleSpacing: 16,
           titleTextStyle: TextStyle(
-            color: Colors.white,
+            color: kConsoleText,
             fontSize: 20,
             fontWeight: FontWeight.w700,
-            letterSpacing: 0.2,
+            letterSpacing: -0.3,
           ),
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: kObsidianCard,
+          fillColor: kConsolePanel,
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           border: OutlineInputBorder(
@@ -245,7 +243,7 @@ class OpenObsAppState extends State<OpenObsApp> {
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(_rCtl),
-            borderSide: const BorderSide(color: kObsidianBorder, width: 1),
+            borderSide: const BorderSide(color: kConsoleLine, width: 1),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(_rCtl),
@@ -257,27 +255,27 @@ class OpenObsAppState extends State<OpenObsApp> {
           thumbShape: RoundSliderThumbShape(enabledThumbRadius: 8),
           overlayShape: RoundSliderOverlayShape(overlayRadius: 18),
         ),
-        dividerTheme: const DividerThemeData(color: Color(0xFF2A2A2A), thickness: 1, space: 1),
+        dividerTheme: const DividerThemeData(color: kConsoleLine, thickness: 1, space: 1),
         switchTheme: SwitchThemeData(
           thumbColor: WidgetStateProperty.resolveWith(
             (s) => s.contains(WidgetState.selected) ? Colors.white : Colors.grey,
           ),
           trackColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.selected) ? accent : const Color(0xFF333333),
+            (s) => s.contains(WidgetState.selected) ? accent : kConsoleRaised,
           ),
         ),
         navigationBarTheme: NavigationBarThemeData(
-          backgroundColor: kObsidianSurface,
+          backgroundColor: kConsoleInk,
           indicatorColor: accent.withAlpha(40),
           labelTextStyle: WidgetStateProperty.resolveWith(
             (states) => kTextDetail.copyWith(
               fontWeight: FontWeight.w600,
-              color: states.contains(WidgetState.selected) ? Colors.white : Colors.white60,
+              color: states.contains(WidgetState.selected) ? kConsoleText : kConsoleMuted,
             ),
           ),
           iconTheme: WidgetStateProperty.resolveWith(
             (states) => IconThemeData(
-              color: states.contains(WidgetState.selected) ? accent : Colors.white60,
+              color: states.contains(WidgetState.selected) ? accent : kConsoleMuted,
             ),
           ),
         ),
@@ -305,7 +303,7 @@ class StudioScreen extends StatefulWidget {
   const StudioScreen({
     super.key,
     this.themeMode = ThemeMode.dark,
-    this.accentName = 'Merah',
+    this.accentName = 'Oranye',
     this.colorBlind = false,
     this.textScale = 1.0,
     this.onSettingsChanged,
@@ -432,16 +430,16 @@ class _StudioScreenState extends State<StudioScreen> {
   }
 
   Color _cardBg(BuildContext context) => Theme.of(context).brightness == Brightness.dark
-      ? kObsidianCard
-      : Colors.white;
+      ? kConsolePanel
+      : kDayPanel;
 
   Color _cardBorder(BuildContext context) => Theme.of(context).brightness == Brightness.dark
-      ? kObsidianBorder
-      : const Color(0xFFCBD5E1);
+      ? kConsoleLine
+      : kDayLine;
 
   Color _hint(BuildContext context) => Theme.of(context).brightness == Brightness.dark
-      ? const Color(0x99FFFFFF)
-      : const Color(0xFF475569);
+      ? kConsoleMuted
+      : kDayMuted;
 
   @override
   void initState() {
@@ -2149,7 +2147,7 @@ class _StudioScreenState extends State<StudioScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.screen_share, size: 40, color: Color(0xFF38BDF8)),
+                Icon(Icons.screen_share, size: 40, color: _effectiveAccent),
                 SizedBox(height: 8),
                 Text(
                   'Mode Siaran Layar Aktif',
@@ -2234,14 +2232,11 @@ class _StudioScreenState extends State<StudioScreen> {
           1 => _recordingsBody(context),
           2 => _settingsBody(context),
           _ => DecoratedBox(
+          // Flat rack surface — no gradient wash.
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: Theme.of(context).brightness == Brightness.dark
-                  ? const [kObsidianBackground, kObsidianSurface]
-                  : const [Color(0xFFF1F5F9), Color(0xFFE2E8F0)],
-            ),
+            color: Theme.of(context).brightness == Brightness.dark
+                ? kConsoleInk
+                : kDayPaper,
           ),
           child: ListView(
             padding: const EdgeInsets.all(16),
@@ -2317,18 +2312,12 @@ class _StudioScreenState extends State<StudioScreen> {
               boxShadow: _live
                   ? [
                       BoxShadow(
-                        color: _effectiveLiveRed.withAlpha(50),
-                        blurRadius: 20,
-                        spreadRadius: 2,
+                        color: _effectiveLiveRed.withAlpha(45),
+                        blurRadius: 16,
+                        spreadRadius: 1,
                       ),
                     ]
-                  : [
-                      BoxShadow(
-                        color: Colors.black.withAlpha(100),
-                        blurRadius: 8,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
+                  : null,
             ),
             clipBehavior: Clip.antiAlias,
             child: Stack(
@@ -2477,8 +2466,12 @@ class _StudioScreenState extends State<StudioScreen> {
       child: Align(
         alignment: align,
         child: Card(
-          elevation: 4,
-          color: kObsidianCard.withAlpha((255 * _hudTransparency / 100).round()),
+          elevation: 0,
+          color: kConsolePanel.withAlpha((255 * _hudTransparency / 100).round()),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(_rCtl),
+            side: const BorderSide(color: kConsoleLine),
+          ),
           child: Padding(
             padding: const EdgeInsets.all(8.0),
             child: Row(
@@ -2487,13 +2480,22 @@ class _StudioScreenState extends State<StudioScreen> {
                 const Icon(Icons.circle, size: 12, color: Colors.green),
                 const SizedBox(width: 4),
                 Text('$_fps fps',
-                    style: TextStyle(fontSize: _hudFontSize, color: Colors.green)),
+                    style: TextStyle(
+                        fontSize: _hudFontSize,
+                        color: Colors.green,
+                        fontFamily: 'monospace')),
                 const SizedBox(width: 6),
                 Text('$_dropped hilang',
-                    style: TextStyle(fontSize: _hudFontSize, color: Colors.white70)),
+                    style: TextStyle(
+                        fontSize: _hudFontSize,
+                        color: Colors.white70,
+                        fontFamily: 'monospace')),
                 const SizedBox(width: 6),
                 Text('${_actualBitrateKbps > 0 ? _actualBitrateKbps : _bitrateKbps} kbps',
-                    style: TextStyle(fontSize: _hudFontSize, color: Colors.amber)),
+                    style: TextStyle(
+                        fontSize: _hudFontSize,
+                        color: kConsoleAmber,
+                        fontFamily: 'monospace')),
               ],
             ),
           ),
@@ -2529,11 +2531,18 @@ class _StudioScreenState extends State<StudioScreen> {
                     height: 16,
                     child: CircularProgressIndicator(strokeWidth: 2, color: stateColor),
                   )
-                : Icon(
-                    _live ? Icons.sensors : Icons.sensors_off,
+                : Container(
+                    // Tally lamp: solid, glows only while on air.
                     key: ValueKey(_live),
-                    size: 16,
-                    color: stateColor,
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: stateColor,
+                      shape: BoxShape.circle,
+                      boxShadow: _live
+                          ? [BoxShadow(color: stateColor.withAlpha(170), blurRadius: 6)]
+                          : null,
+                    ),
                   ),
           ),
           const SizedBox(width: 10),
@@ -2557,10 +2566,9 @@ class _StudioScreenState extends State<StudioScreen> {
                     _stats,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
+                    style: kTextMono.copyWith(
                       color: _effectiveAccent,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
           ),
@@ -3714,7 +3722,7 @@ class _StudioScreenState extends State<StudioScreen> {
               const SizedBox(width: 8),
               FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: kObsidianBorder,
+                  backgroundColor: kConsoleLine,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 ),
@@ -4202,8 +4210,8 @@ class _SettingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = isDark ? kObsidianCard : Colors.white;
-    final cardBorder = isDark ? kObsidianBorder : const Color(0xFFCBD5E1);
+    final cardBg = isDark ? kConsolePanel : Colors.white;
+    final cardBorder = isDark ? kConsoleLine : kDayLine;
 
     return Container(
       decoration: BoxDecoration(
@@ -4244,16 +4252,10 @@ class _LiveBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
           color: color,
-          borderRadius: BorderRadius.circular(6),
-          boxShadow: [
-            BoxShadow(
-              color: color.withAlpha(100),
-              blurRadius: 8,
-            ),
-          ],
+          borderRadius: BorderRadius.circular(4),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -4262,9 +4264,9 @@ class _LiveBadge extends StatelessWidget {
               label,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 10,
+                fontSize: 9,
                 fontWeight: FontWeight.w800,
-                letterSpacing: 1,
+                letterSpacing: 1.2,
               ),
             ),
             const SizedBox(width: 6),
@@ -4272,8 +4274,9 @@ class _LiveBadge extends StatelessWidget {
               text,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                fontFamily: 'monospace',
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
@@ -4353,7 +4356,7 @@ class _VuMeterState extends State<_VuMeter> {
                   child: LinearProgressIndicator(
                     value: fill,
                     minHeight: 8,
-                    backgroundColor: Theme.of(context).brightness == Brightness.dark ? kObsidianBorder : const Color(0xFFE2E8F0),
+                    backgroundColor: Theme.of(context).brightness == Brightness.dark ? kConsoleLine : kDayLine,
                     valueColor: AlwaysStoppedAnimation(_color),
                   ),
                 ),

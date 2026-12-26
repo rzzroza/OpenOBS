@@ -688,10 +688,10 @@ void main() {
     await tester.pumpWidget(const OpenObsApp());
     await tester.pumpAndSettle();
 
-    // Default: tema gelap, aksen Biru.
+    // Default: tema gelap, aksen Oranye (lampu VU).
     MaterialApp app() => tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app().themeMode, ThemeMode.dark);
-    final defaultAccent = const Color(0xFF38BDF8);
+    final defaultAccent = const Color(0xFFFFB020);
     expect(
       app().darkTheme!.colorScheme.primary,
       ColorScheme.fromSeed(seedColor: defaultAccent, brightness: Brightness.dark).primary,
