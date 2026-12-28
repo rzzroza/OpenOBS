@@ -1509,9 +1509,14 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                         if (offsetUs < 0) {
                             error = "Tidak ada sampel pada rentang ini"
                         } else {
-                            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
                             val target = File(root, file.name.substringBeforeLast('.') + "_cut_$stamp.mp4")
                             outFile = target
+                            if (target.exists()) {
+                                // Dua potongan pada detik yang sama jangan saling
+                                // menimpa; stamp milidetik hampir mustahil tabrakan.
+                                error = "File potongan sudah ada"
+                            } else {
                             val mx = android.media.MediaMuxer(
                                 target.absolutePath,
                                 android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4,
@@ -1545,7 +1550,15 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                                         info.offset = 0
                                         info.size = size
                                         info.presentationTimeUs = pts - offsetUs
-                                        info.flags = 0
+                                        // Tandai sampel sync agar tabel keyframe
+                                        // MP4 benar walau writer membaca NAL.
+                                        info.flags = if (ex.sampleFlags and
+                                            android.media.MediaExtractor.SAMPLE_FLAG_SYNC != 0
+                                        ) {
+                                            android.media.MediaCodec.BUFFER_FLAG_KEY_FRAME
+                                        } else {
+                                            0
+                                        }
                                         mx.writeSampleData(muxerIndex.getValue(i), buffer, info)
                                         written++
                                     }
@@ -1559,6 +1572,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                                 mx.stop()
                                 output = target.absolutePath
                             }
+                            } // else: target belum ada, lanjut muxer
                         }
                     }
                 }

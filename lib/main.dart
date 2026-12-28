@@ -2018,7 +2018,8 @@ class _StudioScreenState extends State<StudioScreen> {
                           ),
                         );
                         if (cut != true || !context.mounted) return;
-                        final err = trimRangeError(range.start, range.end, durationMs);
+                        final err = trimRangeError(
+                            range.start, range.end, durationMs.toDouble());
                         if (err != null) {
                           ScaffoldMessenger.of(context)
                               .showSnackBar(SnackBar(content: Text(err)));
@@ -2143,7 +2144,7 @@ class _StudioScreenState extends State<StudioScreen> {
   Widget get _preview => _screen
       ? Container(
           color: Colors.black,
-          child: const Center(
+          child: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
