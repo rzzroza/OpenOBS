@@ -174,7 +174,18 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
 
     private val recordListener = object : RecordController.Listener {
         override fun onStatusChange(status: RecordController.Status) = notify("record: $status")
-        override fun onError(e: Exception?) = notify("record error: ${e?.message}")
+        override fun onError(e: Exception?) {
+            val msg = e?.message.orEmpty()
+            // Batas penyimpanan penuh muncul sebagai IOException dengan
+            // pesan "No space left on device" — terjemahkan, jangan generik.
+            notify(
+                if (msg.contains("space", true) || msg.contains("ENOSPC", true)) {
+                    "record error: penyimpanan penuh"
+                } else {
+                    "record error: $msg"
+                },
+            )
+        }
     }
 
     private val permissionListener =
@@ -280,7 +291,22 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                     mediaProjection = projection
                     // Android 14 (target SDK 34+) menolak createVirtualDisplay
                     // bila belum ada MediaProjection.Callback terdaftar.
-                    val callback = object : MediaProjection.Callback() {}
+                    val callback = object : MediaProjection.Callback() {
+                        override fun onStop() {
+                            // Pengguna mencabut berbagi layar dari panel
+                            // notifikasi, atau sistem mencabutnya: hentikan
+                            // sesi rapi dan finalisasi MP4, jangan biarkan
+                            // stream hidup tanpa sumber gambar.
+                            mainHandler.post {
+                                if (screenActive || isStreaming) {
+                                    val error = stopStreamInternal()
+                                    notify(if (error == null) "stopped" else "stop error: $error")
+                                } else {
+                                    stopScreenProjection()
+                                }
+                            }
+                        }
+                    }
                     val registered = try {
                         projection.registerCallback(callback, mainHandler)
                         projectionCallback = callback
@@ -661,6 +687,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 result,
             )
             "installApk" -> installApk(call.argument<String>("path").orEmpty(), result)
+            "sha256File" -> sha256File(call.argument<String>("path").orEmpty(), result)
             "deviceInfo" -> {
                 val ctx = appContext
                 val am = ctx?.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
@@ -1141,7 +1168,14 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
             currentRecordPath = path
             notify("record: $path")
         } catch (e: Exception) {
-            notify("record failed: ${e.message}")
+            val msg = e.message.orEmpty()
+            notify(
+                if (msg.contains("space", true) || msg.contains("ENOSPC", true)) {
+                    "record failed: penyimpanan penuh"
+                } else {
+                    "record failed: $msg"
+                },
+            )
         }
     }
 
@@ -1284,6 +1318,44 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         } catch (e: Exception) {
             result.success(false)
         }
+    }
+
+    /**
+     * SHA-256 (hex) of a downloaded APK, answered on the main thread.
+     * Only files inside the app's downloads dir are accepted, so a caller
+     * cannot hash arbitrary paths.
+     */
+    private fun sha256File(filePath: String, result: MethodChannel.Result) {
+        val app = appContext
+        if (app == null || filePath.isEmpty()) {
+            result.success(null)
+            return
+        }
+        Thread {
+            var digest: String? = null
+            try {
+                val file = File(filePath).canonicalFile
+                val root = (app.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                    ?: app.filesDir).canonicalFile
+                if (file.path.startsWith(root.path + File.separator) && file.isFile) {
+                    val md = java.security.MessageDigest.getInstance("SHA-256")
+                    file.inputStream().use { input ->
+                        val buf = ByteArray(64 * 1024)
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n <= 0) break
+                            md.update(buf, 0, n)
+                        }
+                    }
+                    digest = md.digest().joinToString("") {
+                        String.format(Locale.ROOT, "%02x", it)
+                    }
+                }
+            } catch (_: Exception) {
+            }
+            val d = digest
+            statsHandler.post { result.success(d) }
+        }.start()
     }
 
     private fun openRecording(path: String, result: MethodChannel.Result) {
@@ -1467,7 +1539,9 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 val file = File(path).canonicalFile
                 val root = (app.getExternalFilesDir(null) ?: app.filesDir).canonicalFile
                 val inside = file.path.startsWith(root.path + File.separator)
-                if (!inside || !file.isFile ||
+                if (stream?.isRecording == true && file.absolutePath == currentRecordPath) {
+                    error = "Rekaman sedang berjalan"
+                } else if (!inside || !file.isFile ||
                     RECORDING_EXTS.none { file.name.endsWith(it, ignoreCase = true) }
                 ) {
                     error = "File di luar folder rekaman"

@@ -366,6 +366,16 @@ class OpenObsStream {
     return ok ?? false;
   }
 
+  /// SHA-256 (lowercase hex) of a downloaded APK, or null when the file
+  /// is outside the app's downloads directory or unreadable.
+  static Future<String?> sha256File(String path) async {
+    try {
+      return await _channel.invokeMethod<String>('sha256File', {'path': path});
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Hardware info for auto-tuning: ramGb, hardware, model, socModel,
   /// socManufacturer. Null when unavailable.
   static Future<Map<String, dynamic>?> deviceInfo() async {

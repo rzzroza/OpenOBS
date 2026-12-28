@@ -755,8 +755,10 @@ class _StudioScreenState extends State<StudioScreen> {
   }
 
   Future<void> _showUpdateDialog(Map<String, dynamic> info, int build) async {
-    final apkUrl = info['apk'] as String? ??
-        'https://github.com/rzzroza/OpenOBS/releases/download/latest-apk/app-release.apk';
+    // URL APK dikunci ke rilis resmi; field "apk" dari manifest remote
+    // diabaikan agar manifest yang dimanipulasi tidak bisa mengarahkan
+    // unduhan ke server lain.
+    const apkUrl = 'https://github.com/rzzroza/OpenOBS/releases/download/latest-apk/app-release.apk';
     final go = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -866,6 +868,23 @@ class _StudioScreenState extends State<StudioScreen> {
         SnackBar(content: Text('Gagal mengunduh pembaruan. ${stage.value}')),
       );
       return;
+    }
+
+    // Verifikasi integritas: manifest membawa sha256 APK; file yang tidak
+    // cocok jangan dipasang (unduhan rusak atau manifest dimanipulasi).
+    final expectedSha = (info['sha256'] as String?)?.trim().toLowerCase();
+    if (expectedSha != null && expectedSha.isNotEmpty) {
+      final actualSha = await OpenObsStream.sha256File(path);
+      if (!mounted) return;
+      if (actualSha == null || actualSha.toLowerCase() != expectedSha) {
+        setState(() => _updateStatus = 'Verifikasi kegagalan: berkas APK tidak cocok dengan sha256 manifest.');
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Berkas APK gagal diverifikasi (sha256 tidak cocok). Unduhan dibatalkan.'),
+          ),
+        );
+        return;
+      }
     }
 
     setState(() => _updateStatus = 'Unduhan selesai: $path. Membuka installer...');
@@ -2126,7 +2145,7 @@ class _StudioScreenState extends State<StudioScreen> {
                         }
                         final ok = await OpenObsStream.deleteRecording(path);
                         if (ok) {
-                          setSheet(() => list.removeAt(i));
+                          if (context.mounted) setSheet(() => list.removeAt(i));
                         } else if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(content: Text('Gagal menghapus rekaman')),
