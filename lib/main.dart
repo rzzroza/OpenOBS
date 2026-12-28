@@ -40,7 +40,9 @@ String deviceTierFor(double ramGb, String soc) {
 const int _appBuildNumber = int.fromEnvironment('APP_BUILD_NUMBER', defaultValue: 0);
 const String _appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '0.1.0');
 
-/// Manifest written by CI to the latest-apk release: {"build": N, "apk": url}.
+/// Manifest written by CI to the latest-apk release:
+/// {"build": N, "apk": url, "sha256": hex}. The "apk" URL is deliberately
+/// ignored — updates always download the pinned official asset.
 const String _updateManifestUrl =
     'https://github.com/rzzroza/OpenOBS/releases/download/latest-apk/version.json';
 
@@ -872,19 +874,23 @@ class _StudioScreenState extends State<StudioScreen> {
 
     // Verifikasi integritas: manifest membawa sha256 APK; file yang tidak
     // cocok jangan dipasang (unduhan rusak atau manifest dimanipulasi).
-    final expectedSha = (info['sha256'] as String?)?.trim().toLowerCase();
-    if (expectedSha != null && expectedSha.isNotEmpty) {
-      final actualSha = await OpenObsStream.sha256File(path);
-      if (!mounted) return;
-      if (actualSha == null || actualSha.toLowerCase() != expectedSha) {
-        setState(() => _updateStatus = 'Verifikasi kegagalan: berkas APK tidak cocok dengan sha256 manifest.');
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Berkas APK gagal diverifikasi (sha256 tidak cocok). Unduhan dibatalkan.'),
-          ),
-        );
-        return;
-      }
+    final actualSha = await OpenObsStream.sha256File(path);
+    if (!mounted) return;
+    final shaError = updateShaError(
+      info['sha256']?.toString(),
+      actualSha,
+      release: kReleaseMode,
+    );
+    if (shaError != null) {
+      // Berkas ditolak: buang, jangan menumpuk di folder unduhan.
+      try {
+        File(path).deleteSync();
+      } catch (_) {}
+      setState(() => _updateStatus = 'Verifikasi kegagalan: $shaError');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$shaError Unduhan dibatalkan.')),
+      );
+      return;
     }
 
     setState(() => _updateStatus = 'Unduhan selesai: $path. Membuka installer...');
@@ -2137,6 +2143,7 @@ class _StudioScreenState extends State<StudioScreen> {
                           ),
                         );
                         if (yes != true) return;
+                        if (!context.mounted) return;
                         if (path == _recordPath) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(content: Text('Rekaman sedang berjalan')),

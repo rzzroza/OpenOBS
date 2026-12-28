@@ -60,5 +60,7 @@ jobs:
           gh release edit latest-apk --title "OpenOBS APK terbaru" --notes "APK OpenOBS dari commit ${{ github.sha }}" 2>/dev/null || true
           gh release upload latest-apk build/app/outputs/flutter-apk/app-release.apk --clobber
           apk_sum=$(sha256sum build/app/outputs/flutter-apk/app-release.apk | cut -d' ' -f1)
+          # Tanpa digest, manifest akan ditolak build rilis aplikasi.
+          [ -n "$apk_sum" ] || exit 1
           printf '{"build": %s, "apk": "https://github.com/rzzroza/OpenOBS/releases/download/latest-apk/app-release.apk", "sha256": "%s"}' "${{ github.run_number }}" "$apk_sum" > version.json
           gh release upload latest-apk version.json --clobber

@@ -87,4 +87,29 @@ void main() {
       expect(trimRangeError(0, 10, 0), isNotNull);
     });
   });
+
+  group('updateShaError', () {
+    test('accepts matching digests regardless of case', () {
+      expect(updateShaError('ABC123', 'abc123', release: true), isNull);
+    });
+
+    test('rejects a mismatched digest', () {
+      expect(updateShaError('abc123', 'def456', release: true), isNotNull);
+    });
+
+    test('rejects a manifest without digest in release builds', () {
+      expect(updateShaError(null, 'abc123', release: true), isNotNull);
+      expect(updateShaError('   ', 'abc123', release: true), isNotNull);
+    });
+
+    test('allows a manifest without digest outside release builds', () {
+      expect(updateShaError(null, 'abc123', release: false), isNull);
+      expect(updateShaError('', null, release: false), isNull);
+    });
+
+    test('rejects an unreadable file even when the digest is present', () {
+      expect(updateShaError('abc123', null, release: false), isNotNull);
+      expect(updateShaError('abc123', '', release: true), isNotNull);
+    });
+  });
 }

@@ -51,6 +51,22 @@ String recordingBaseName(String pattern, DateTime time) {
   return name.isEmpty ? 'openobs' : name;
 }
 
+/// Returns a user-facing error when an update download must be rejected,
+/// or null when it may be installed. [expected] comes from the remote
+/// manifest, so it is toString-ed, never cast. A manifest without sha256
+/// is rejected in release builds and skipped elsewhere, so local builds
+/// stay convenient while releases stay fail-closed.
+String? updateShaError(String? expected, String? actual, {required bool release}) {
+  final exp = expected?.trim().toLowerCase();
+  if (exp == null || exp.isEmpty) {
+    return release ? 'Manifest pembaruan tidak membawa sha256.' : null;
+  }
+  final act = actual?.trim().toLowerCase();
+  if (act == null || act.isEmpty) return 'Berkas APK tidak dapat diverifikasi.';
+  if (act != exp) return 'Berkas APK tidak cocok dengan sha256 manifest.';
+  return null;
+}
+
 /// Returns a user-facing error when a trim of [startS]..[endS] seconds on a
 /// recording of [durationMs] milliseconds cannot be valid; null when it can.
 String? trimRangeError(double startS, double endS, double durationMs) {
