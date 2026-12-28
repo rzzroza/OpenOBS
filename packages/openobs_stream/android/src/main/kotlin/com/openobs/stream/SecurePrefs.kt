@@ -23,30 +23,34 @@ object SecurePrefs {
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val IV_BYTES = 12
 
-    fun save(context: Context, name: String, value: String): Boolean = try {
+    fun save(context: Context, name: String, value: String): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, getKey())
-        val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
-        val blob = Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP)
-        prefs(context).edit().putString(name, blob).apply()
-        true
-    } catch (_: Exception) {
-        false
+        return try {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, getKey())
+            val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+            val blob = Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP)
+            prefs(context).edit().putString(name, blob).apply()
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
-    fun load(context: Context, name: String): String? = try {
+    fun load(context: Context, name: String): String? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return null
-        val blob = prefs(context).getString(name, null) ?: return null
-        val bytes = Base64.decode(blob, Base64.NO_WRAP)
-        if (bytes.size <= IV_BYTES) return null
-        val iv = bytes.copyOfRange(0, IV_BYTES)
-        val data = bytes.copyOfRange(IV_BYTES, bytes.size)
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, getKey(), GCMParameterSpec(128, iv))
-        String(cipher.doFinal(data), Charsets.UTF_8)
-    } catch (_: Exception) {
-        null
+        return try {
+            val blob = prefs(context).getString(name, null) ?: return null
+            val bytes = Base64.decode(blob, Base64.NO_WRAP)
+            if (bytes.size <= IV_BYTES) return null
+            val iv = bytes.copyOfRange(0, IV_BYTES)
+            val data = bytes.copyOfRange(IV_BYTES, bytes.size)
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, getKey(), GCMParameterSpec(128, iv))
+            String(cipher.doFinal(data), Charsets.UTF_8)
+        } catch (_: Exception) {
+            null
+        }
     }
 
     fun delete(context: Context, name: String) {

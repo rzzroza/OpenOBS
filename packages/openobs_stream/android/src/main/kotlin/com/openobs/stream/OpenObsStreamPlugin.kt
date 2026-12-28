@@ -1618,9 +1618,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                                     if (size < 0) break
                                     val pts = ex.sampleTime
                                     if (pts < 0 || pts > endUs) break
-                                    val codecConfig =
-                                        ex.sampleFlags and android.media.MediaExtractor.SAMPLE_FLAG_CODEC_CONFIG
-                                    if (pts >= offsetUs && codecConfig == 0) {
+                                    if (pts >= offsetUs) {
                                         info.offset = 0
                                         info.size = size
                                         info.presentationTimeUs = pts - offsetUs
