@@ -391,6 +391,7 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         // Cleanup terpisah dari onDetachedFromActivity: finalisasi rekaman
         // (muxer tertutup = file MP4 utuh) dan penghentian proyeksi saat engine
         // hilang, bukan hanya saat activity lepas.
+        failPendingRequests("Engine dilepas")
         stopStreamInternal()
         StreamForegroundService.onStopRequested = null
         ScreenCaptureService.onStopRequested = null
@@ -418,9 +419,35 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
         activityBinding?.removeRequestPermissionsResultListener(permissionListener)
         activityBinding?.removeActivityResultListener(activityResultListener)
         activityBinding = null
+        // Jawab permintaan yang masih tertunda agar future Dart tidak
+        // menggantung selamanya saat activity pergi.
+        failPendingRequests("Activity dilepas")
         // Finalize any running recording before the engine goes away: an open
         // muxer leaves an unplayable file behind.
         stopStreamInternal()
+    }
+
+    /**
+     * Completes every pending method-channel request with an error. Called
+     * on detach: an unanswered result leaves the Dart side awaiting forever.
+     */
+    private fun failPendingRequests(reason: String) {
+        pendingStart?.let { p ->
+            pendingStart = null
+            p.result.error("DETACHED", reason, null)
+        }
+        pendingScreen?.let { p ->
+            pendingScreen = null
+            p.result.error("DETACHED", reason, null)
+        }
+        pendingOverlay?.let {
+            pendingOverlay = null
+            it.success(false)
+        }
+        pendingChroma?.let {
+            pendingChroma = null
+            it.success(false)
+        }
     }
 
     private fun notify(status: String) {
@@ -486,14 +513,14 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 echoCanceler = call.argument<Boolean>("echoCanceler") ?: true
                 noiseSuppressor = call.argument<Boolean>("noiseSuppressor") ?: true
                 customAudioBitrate = (call.argument<Int>("audioBitrate") ?: (128 * 1024)).coerceIn(32 * 1024, 320 * 1024)
-                resolutionPreset = call.argument<Int>("resolution") ?: 1
-                videoBitrate = call.argument<Int>("bitrate") ?: (2500 * 1024)
+                resolutionPreset = (call.argument<Int>("resolution") ?: 1).coerceIn(0, 2)
+                videoBitrate = (call.argument<Int>("bitrate") ?: (2500 * 1024)).coerceIn(200_000, 50_000_000)
                 useHevc = call.argument<Boolean>("hevc") ?: false
                 videoFps = (call.argument<Int>("fps") ?: 30).coerceIn(15, 60)
                 internalAudio = call.argument<Boolean>("internalAudio") ?: false
-                autoSplitMinutes = call.argument<Int>("autoSplitMinutes") ?: 0
+                autoSplitMinutes = (call.argument<Int>("autoSplitMinutes") ?: 0).coerceIn(0, 1440)
                 gameBoosterDnd = call.argument<Boolean>("gameBoosterDnd") ?: false
-                val retries = call.argument<Int>("retries") ?: 3
+                val retries = (call.argument<Int>("retries") ?: 3).coerceIn(0, 10)
                 start(call.argument<String>("url").orEmpty(), retries, result)
             }
             "startScreen" -> {
@@ -502,14 +529,14 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                 echoCanceler = call.argument<Boolean>("echoCanceler") ?: true
                 noiseSuppressor = call.argument<Boolean>("noiseSuppressor") ?: true
                 customAudioBitrate = (call.argument<Int>("audioBitrate") ?: (128 * 1024)).coerceIn(32 * 1024, 320 * 1024)
-                resolutionPreset = call.argument<Int>("resolution") ?: 1
-                videoBitrate = call.argument<Int>("bitrate") ?: (2500 * 1024)
+                resolutionPreset = (call.argument<Int>("resolution") ?: 1).coerceIn(0, 2)
+                videoBitrate = (call.argument<Int>("bitrate") ?: (2500 * 1024)).coerceIn(200_000, 50_000_000)
                 useHevc = call.argument<Boolean>("hevc") ?: false
                 videoFps = (call.argument<Int>("fps") ?: 30).coerceIn(15, 60)
                 internalAudio = call.argument<Boolean>("internalAudio") ?: false
-                autoSplitMinutes = call.argument<Int>("autoSplitMinutes") ?: 0
+                autoSplitMinutes = (call.argument<Int>("autoSplitMinutes") ?: 0).coerceIn(0, 1440)
                 gameBoosterDnd = call.argument<Boolean>("gameBoosterDnd") ?: false
-                val retries = call.argument<Int>("retries") ?: 3
+                val retries = (call.argument<Int>("retries") ?: 3).coerceIn(0, 10)
                 startScreen(call.argument<String>("url").orEmpty(), retries, result)
             }
             "flipCamera" -> flipCamera(result)
@@ -1287,7 +1314,12 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
                     error = "Server menjawab HTTP $code"
                 }
             } catch (e: Exception) {
-                error = e.message ?: e.javaClass.simpleName
+                val msg = e.message.orEmpty()
+                error = if (msg.contains("space", true) || msg.contains("ENOSPC", true)) {
+                    "Penyimpanan penuh"
+                } else {
+                    msg.ifEmpty { "Unduhan gagal" }
+                }
             }
             main.post {
                 if (path != null) result.success(path)
@@ -1742,6 +1774,9 @@ class OpenObsStreamPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Acti
      */
     private fun stopStreamInternal(): String? {
         return try {
+            // Batalkan permintaan start/proyeksi yang masih tertunda: stop
+            // berarti user membatalkan, jangan mulai sesi setelah itu.
+            failPendingRequests("Sesi dihentikan")
             isStreaming = false
             retriesLeft = 0
             stopStats()
