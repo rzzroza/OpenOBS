@@ -714,6 +714,16 @@ void main() {
     expect((await SharedPreferences.getInstance()).getString('themeMode'), 'light');
 
     // Ganti aksen ke Merah: seed theme ikut berubah dan tersimpan.
+    // Default kini Oranye, jadi dropdown dibuka dulu sebelum memilih.
+    await tester.ensureVisible(find.text('Oranye'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Oranye'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Biru'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Biru'));
+    await tester.pumpAndSettle();
+    // Menu menutup setelah memilih; buka lagi untuk memilih Merah.
     await tester.ensureVisible(find.text('Biru'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Biru'));
